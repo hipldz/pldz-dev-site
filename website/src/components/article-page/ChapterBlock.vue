@@ -1,11 +1,6 @@
 <template>
   <div class="catalog-card">
-    <div class="catalog-card-header">
-      <strong>文章目录</strong>
-      <span class="progress">{{ progress }}%</span>
-    </div>
-
-    <div class="meter" aria-hidden="true"><span :style="{ width: progress + '%' }"></span></div>
+    <strong class="catalog-card-header">文章目录</strong>
     <div ref="catalog" class="catalog-content">
       <div v-if="props.headings.length" class="catalog-list">
         <button
@@ -27,7 +22,7 @@
 <script setup>
 import { ref, watch } from "vue";
 const catalog = ref(null);
-const props = defineProps({ headings: { type: Array, default: () => [] }, progress: Number, activeId: String });
+const props = defineProps({ headings: { type: Array, default: () => [] }, activeId: String });
 const emit = defineEmits(["navigate"]);
 watch(
   () => props.activeId,
@@ -53,29 +48,13 @@ function scrollToHeading(id) {
 </script>
 <style scoped>
 .catalog-card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+  display: block;
+  margin-bottom: 12px;
   font-size: 16px;
   color: var(--site-ink);
 }
-.progress {
-  font: 600 13px var(--font-mono);
-  color: var(--site-blue);
-}
-.meter {
-  height: 3px;
-  margin: 14px 0 18px;
-  border-radius: 3px;
-  background: var(--app-border);
-}
-.meter span {
-  display: block;
-  background: var(--site-blue);
-  height: 100%;
-}
 .catalog-content {
-  max-height: calc(100dvh - 204px);
+  max-height: calc(100dvh - 178px);
   overflow: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--app-border-strong) transparent;

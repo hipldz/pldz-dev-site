@@ -1,6 +1,6 @@
 <template>
-  <MobileDrawer v-model="isMobileMenuOpen" subtitle="文章目录" :show-nav-placeholder="false">
-    <ChapterBlock :headings="headings" :progress="progress" :active-id="activeId" @navigate="closeMobileMenu" />
+  <MobileDrawer v-model="isMobileMenuOpen" :close-at-width="drawerMaxWidth" subtitle="文章目录" :show-nav-placeholder="false">
+    <ChapterBlock :headings="headings" :active-id="activeId" @navigate="closeMobileMenu" />
   </MobileDrawer>
 
   <!-- 顶部导航栏 -->
@@ -8,7 +8,7 @@
 
   <div class="publication">
     <div class="reading-line" aria-hidden="true" :style="{ transform: 'scaleX(' + progress / 100 + ')' }"></div>
-    <div :class="['article-layout', { 'is-catalog-hidden': !isCatalogVisible }]" id="article-main-container">
+    <div class="article-layout" id="article-main-container">
       <main class="content article-shell">
         <div v-if="readError" class="article-header card-surface" role="alert">
           <h1 class="article-title">{{ readError }}</h1>
@@ -55,19 +55,26 @@
         </div>
       </main>
 
-      <aside id="article-catalog" v-show="isCatalogVisible" class="sidebar sidebar-sticky">
+      <aside id="article-catalog" v-show="isCatalogVisible && headings.length" class="sidebar sidebar-sticky">
         <div class="sidebar-item sidebar-card sidebar-article-chapter">
-          <ChapterBlock :headings="headings" :progress="progress" :active-id="activeId" @navigate="closeMobileMenu" />
+          <ChapterBlock :headings="headings" :active-id="activeId" @navigate="closeMobileMenu" />
         </div>
       </aside>
     </div>
 
     <div class="fab-container" aria-label="文章快捷操作">
       <div class="fab-actions">
-        <button v-if="headings.length" class="mobile-catalog" type="button" :aria-expanded="isMobileMenuOpen" @click="toggleMobileMenu">
-          <span class="material-symbols-rounded" aria-hidden="true">notes</span>目录
+        <button
+          v-if="headings.length"
+          class="fab-item mobile-catalog"
+          type="button"
+          title="文章目录"
+          aria-label="文章目录"
+          :aria-expanded="isMobileMenuOpen"
+          @click="toggleMobileMenu"
+        >
+          <span class="material-symbols-rounded" aria-hidden="true">notes</span><span class="catalog-label">目录</span>
         </button>
-        <span class="mobile-progress">已读 {{ progress }}%</span>
         <button
           v-if="headings.length"
           class="fab-item fab-scroll fab-catalog"
@@ -86,50 +93,19 @@
         <button class="fab-item fab-scroll" type="button" @click="onToBottom" id="to-bottom" title="前往底部" aria-label="前往底部">
           <span class="fab-direction" aria-hidden="true">↓</span>
         </button>
-        <button
-          v-show="article.meta.csdn"
-          class="fab-item fab-brand fab-external"
-          type="button"
-          id="to-csdn"
-          @click="onGotoLink(article.meta.csdn)"
-          title="CSDN"
-          aria-label="打开 CSDN"
+        <a
+          v-for="link in articleLinks"
+          :key="link.key"
+          class="fab-item fab-brand"
+          :id="'to-' + link.key"
+          :href="link.url"
+          target="_blank"
+          rel="noopener noreferrer"
+          :title="link.label"
+          :aria-label="'打开' + link.label"
         >
-          <span class="fab-external__letter" aria-hidden="true">C</span>
-        </button>
-        <button
-          v-show="article.meta.juejin"
-          class="fab-item fab-brand fab-external"
-          type="button"
-          id="to-juejin"
-          @click="onGotoLink(article.meta.juejin)"
-          title="掘金"
-          aria-label="打开掘金"
-        >
-          <span class="fab-external__letter" aria-hidden="true">J</span>
-        </button>
-        <button
-          v-show="article.meta.github"
-          class="fab-item fab-brand fab-external"
-          type="button"
-          id="to-github"
-          @click="onGotoLink(article.meta.github)"
-          title="GitHub"
-          aria-label="打开 GitHub"
-        >
-          <span class="fab-external__letter" aria-hidden="true">G</span>
-        </button>
-        <button
-          v-show="article.meta.gitee"
-          class="fab-item fab-brand fab-external"
-          type="button"
-          id="to-gitee"
-          @click="onGotoLink(article.meta.gitee)"
-          title="Gitee"
-          aria-label="打开 Gitee"
-        >
-          <span class="fab-external__letter" aria-hidden="true">G</span>
-        </button>
+          <img :src="link.icon" alt="" width="21" height="21" />
+        </a>
       </div>
     </div>
 
@@ -143,6 +119,10 @@
 <script setup>
 import "highlight.js/styles/github-dark.css";
 
+import githubIcon from "../assets/svgs/github.svg";
+import giteeIcon from "../assets/svgs/gitee.svg";
+import csdnIcon from "../assets/svgs/csdn.png";
+import juejinIcon from "../assets/svgs/juejin.svg";
 import { columnName } from "../utils/presentation";
 import HeaderBar from "../components/HeaderBar.vue";
 import FooterBar from "../components/FooterBar.vue";
@@ -172,6 +152,15 @@ const props = defineProps({
 const store = useStore();
 const { article, error: readError, expiresAt, isDraft, isShared } = useArticleReader(props);
 
+const platforms = [
+  { key: "csdn", label: "CSDN", icon: csdnIcon },
+  { key: "juejin", label: "掘金", icon: juejinIcon },
+  { key: "github", label: "GitHub", icon: githubIcon },
+  { key: "gitee", label: "Gitee", icon: giteeIcon },
+];
+const articleLinks = computed(() => platforms.map((platform) => ({ ...platform, url: article.value.meta[platform.key] })).filter((link) => link.url));
+
+const drawerMaxWidth = 1159;
 const isMobileMenuOpen = ref(false);
 const isCatalogVisible = ref(true);
 const isLightboxOpen = ref(false);
@@ -266,10 +255,6 @@ function onToBottom() {
   window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
 }
 
-function onGotoLink(url) {
-  window.open(url, "_blank");
-}
-
 async function copyCode(text) {
   if (navigator.clipboard?.writeText) {
     await navigator.clipboard.writeText(text);
@@ -320,12 +305,6 @@ async function onArticleContentClick(event) {
   }, 1500);
 }
 
-function handleResize() {
-  if (window.innerWidth > 768) {
-    closeMobileMenu();
-  }
-}
-
 onMounted(() => {
   try {
     const savedCatalogState = localStorage.getItem("article-catalog-visible");
@@ -333,18 +312,11 @@ onMounted(() => {
   } catch {
     // Keep the default when storage is unavailable.
   }
-  window.addEventListener("resize", handleResize, { passive: true });
 });
 
-onBeforeUnmount(() => {
-  window.removeEventListener("resize", handleResize);
-});
 onDeactivated(() => {
+  closeMobileMenu();
   closeImageLightbox();
-  window.removeEventListener("resize", handleResize);
-});
-onActivated(() => {
-  window.addEventListener("resize", handleResize, { passive: true });
 });
 
 watch(
@@ -673,34 +645,31 @@ watch(
   height: 3px;
   transform-origin: left;
   background: var(--site-blue);
-  z-index: 1100;
+  z-index: 10005;
   pointer-events: none;
 }
 .article-layout {
-  width: min(1180px, 100% - 2 * var(--app-page-gutter));
-  margin: auto;
-  display: flex;
-  align-items: flex-start;
-  gap: clamp(30px, 5vw, 78px);
-  justify-content: center;
-  padding: 116px 35px 50px 12px;
+  /* Keep the reading column centered independently of the table of contents. */
+  display: grid;
+  grid-template-columns: 1fr min(756px, 100% - 520px) 1fr;
+  align-items: start;
+  padding: 116px 0 50px;
   min-height: 85vh;
 }
 .sidebar {
-  flex: 0 0 clamp(180px, 19vw, 244px);
+  grid-column: 3;
   position: sticky;
   top: 108px;
   min-width: 0;
+  max-width: 244px;
+  margin-left: clamp(24px, 12vw - 120px, 72px);
+  margin-right: 66px;
   padding-top: 7px;
 }
 .article-shell {
-  flex: 1;
+  grid-column: 2;
   min-width: 0;
-  max-width: 756px;
   color: var(--site-ink);
-}
-.is-catalog-hidden {
-  padding-inline: 0;
 }
 .article-header {
   padding-bottom: 25px;
@@ -813,14 +782,14 @@ watch(
   font-weight: 650;
   margin-bottom: 18px;
 }
-.mobile-catalog,
-.mobile-progress {
-  display: none;
-}
 .fab-container {
   position: fixed;
-  right: 14px;
-  bottom: 10vh;
+  bottom: min(10vh, 80px);
+  max-height: calc(90dvh - 80px);
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 6px;
+  right: 8px;
   z-index: 8;
 }
 .fab-actions {
@@ -840,27 +809,53 @@ watch(
   background: var(--app-surface-glass);
   box-shadow: var(--app-shadow-sm);
 }
-.fab-brand {
-  font-size: 15px;
-  font-weight: 700;
+/* The horizontal logos have the symbol on the left and the wordmark on the right. */
+.fab-brand img {
+  object-fit: cover;
+  object-position: left center;
+}
+#to-csdn img {
+  width: 22px;
+  height: 36px;
+}
+#to-juejin img {
+  width: 23px;
+  height: 18px;
+}
+html[data-theme="dark"] #to-github img {
+  filter: invert(1);
+}
+html[data-theme="dark"] #to-gitee img {
+  filter: brightness(1.35);
+}
+.mobile-catalog,
+.catalog-label {
+  display: none;
 }
 .fab-item:hover,
 .fab-catalog[aria-expanded="true"] {
   background: var(--accent-weak);
   color: var(--site-blue);
 }
-@media (max-width: 700px), (max-width: 840px) and (pointer: coarse) {
+@media (max-width: 1159px) {
   .article-layout {
-    padding: 83px 0 30px;
-    display: block;
-  }
-  .article-shell {
-    margin: auto;
+    grid-template-columns: 1fr min(756px, 100% - 132px) 1fr;
   }
   .sidebar,
-  .fab-catalog,
-  .fab-brand {
+  .fab-catalog {
     display: none;
+  }
+  .mobile-catalog {
+    display: grid;
+  }
+}
+@media (max-width: 700px), (max-width: 840px) and (pointer: coarse) {
+  .article-layout {
+    padding: 83px var(--app-page-gutter) 30px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .article-shell {
+    grid-column: 1;
   }
   .article-title {
     font-size: clamp(28px, 8vw, 36px);
@@ -890,6 +885,8 @@ watch(
   }
   .fab-container {
     inset: auto 0 0;
+    max-height: none;
+    overflow: visible;
     background: var(--app-surface);
     border-top: 1px solid var(--app-border);
     padding: 2px var(--app-page-gutter) calc(2px + env(safe-area-inset-bottom));
@@ -897,17 +894,21 @@ watch(
   .fab-actions {
     display: flex;
     align-items: center;
+    gap: clamp(2px, 2vw - 4px, 7px);
   }
-  .mobile-catalog,
   .fab-item {
     border: none;
     background: none;
     box-shadow: none;
     color: var(--site-ink);
     height: 44px;
-    width: 44px;
+    width: clamp(35px, 11vw, 44px);
+  }
+  .fab-brand {
+    order: -1;
   }
   .mobile-catalog {
+    order: -2;
     display: flex;
     width: auto;
     gap: 6px;
@@ -915,15 +916,14 @@ watch(
     padding: 0;
     font-size: 15px;
   }
-  .mobile-catalog span {
+  .mobile-catalog .material-symbols-rounded {
     font-size: 20px;
     color: var(--site-blue);
   }
-  .mobile-progress {
-    display: block;
-    color: var(--app-text-muted);
-    font-size: 13px;
-    font-variant-numeric: tabular-nums;
+  .catalog-label {
+    display: inline;
+  }
+  #to-top {
     margin-left: auto;
   }
   .reader-footer {
