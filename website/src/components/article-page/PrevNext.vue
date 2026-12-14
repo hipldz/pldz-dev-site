@@ -2,14 +2,14 @@
   <div class="prev-next-nav" aria-label="上一篇和下一篇">
     <div class="prev-next-item">
       <a v-if="prev" :href="prev.url" class="nav-link prev" :title="prev.title">
-        <span class="nav-kicker">PREVIOUS</span>
+        <span class="nav-kicker">上一篇</span>
         <strong>{{ prev.title }}</strong>
         <span class="nav-arrow" aria-hidden="true">←</span>
       </a>
     </div>
     <div class="prev-next-item">
       <a v-if="next" :href="next.url" class="nav-link next" :title="next.title">
-        <span class="nav-kicker">NEXT</span>
+        <span class="nav-kicker">下一篇</span>
         <strong>{{ next.title }}</strong>
         <span class="nav-arrow" aria-hidden="true">→</span>
       </a>

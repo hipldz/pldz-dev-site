@@ -2,7 +2,7 @@
   <div class="content-container">
     <div class="content-header">
       <h1>文章草稿</h1>
-      <p>未发布的文章仅管理员可查看，点击预览会在新窗口打开文章阅读页。</p>
+      <p>仅管理员可见。预览会在新窗口打开。</p>
     </div>
     <div class="content-body">
       <div class="content-item">
@@ -14,14 +14,13 @@
       <div v-else-if="filteredDrafts.length" class="list-block">
         <div v-for="draft in filteredDrafts" :key="draft.id" class="list-row draft-row">
           <div class="draft-info">
-            <span class="draft-badge">草稿 · DRAFT</span>
             <strong>{{ draft.title || "未命名草稿" }}</strong>
             <p>{{ draft.summary || "暂无摘要" }}</p>
             <small>{{ draft.category || "未分类" }} · {{ draft.date || "未注明日期" }}</small>
             <code>{{ draft.path }}</code>
           </div>
           <div class="draft-actions">
-            <a class="btn btn-info" :href="`/admin/drafts/${encodeURIComponent(draft.id)}/preview`" target="_blank" rel="noopener noreferrer">在新窗口预览</a>
+            <a class="btn btn-info" :href="`/admin/drafts/${encodeURIComponent(draft.id)}/preview`" target="_blank" rel="noopener noreferrer">预览</a>
             <button class="btn btn-outline" type="button" @click="shareDraft = draft">临时分享</button>
           </div>
         </div>
@@ -89,7 +88,7 @@ onDeactivated(() => {
   min-width: 0;
   flex: 1;
   display: grid;
-  gap: 8px;
+  gap: 4px;
 }
 .draft-info p {
   margin: 0;
@@ -102,15 +101,22 @@ onDeactivated(() => {
 .draft-info code {
   overflow-wrap: anywhere;
 }
-.draft-badge {
-  width: fit-content;
-  padding: 4px 8px;
-  border: 1px solid var(--accent-line);
-  border-radius: 999px;
-  background: var(--accent-weak);
-  color: var(--accent);
-  font-size: 11px;
-  font-weight: 700;
+.draft-info strong {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.draft-info p {
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.draft-info code {
+  font-size: 12px;
+}
+@media (max-width: 760px) {
+  .draft-info {
+    flex-basis: 100%;
+  }
 }
 .draft-row a {
   text-decoration: none;

@@ -91,7 +91,7 @@
     <!-- 空状态 -->
     <div class="empty-comments" v-else>
       <div class="empty-icon">💬</div>
-      <p>还没有评论，来发表第一条评论吧！</p>
+      <p>还没有评论。</p>
     </div>
   </div>
 </template>
@@ -106,7 +106,7 @@ import { getAllComments, addComment, deleteComment } from "../../utils/apis";
 // Props
 const props = defineProps({
   articleId: { type: [String, Number], required: true },
-  placeholder: { type: String, default: "输入评论内容..." },
+  placeholder: { type: String, default: "写条评论…" },
   buttonText: { type: String, default: "发表评论" },
   maxLength: { type: Number, default: 500 },
 });

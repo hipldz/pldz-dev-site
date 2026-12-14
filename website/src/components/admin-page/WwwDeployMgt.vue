@@ -2,7 +2,7 @@
   <div class="content-container">
     <div class="content-header">
       <h1>WWW 部署</h1>
-      <p>查看 GitHub CI WWW 部署记录、错误日志和重试失败任务</p>
+      <p>查看 GitHub CI 部署记录和日志，重试失败的任务。</p>
     </div>
 
     <div class="content-body">

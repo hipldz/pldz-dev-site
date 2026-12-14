@@ -2,7 +2,7 @@
   <div class="content-container">
     <div class="content-header">
       <h1>缓存文件</h1>
-      <p>浏览 data/cache 下的分类文件，复制公开 URL 或执行维护操作</p>
+      <p>管理 data/cache 里的文件和公开链接。</p>
     </div>
 
     <div class="progress-toast-container" v-if="activeTransfers.length">

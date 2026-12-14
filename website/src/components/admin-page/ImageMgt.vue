@@ -2,7 +2,7 @@
   <div class="content-container">
     <div class="content-header">
       <h1>图片管理</h1>
-      <p>上传、重命名并下载各专栏的配图资源</p>
+      <p>上传、改名或下载专栏配图。</p>
     </div>
 
     <div class="content-body">

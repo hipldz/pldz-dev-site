@@ -22,7 +22,7 @@
             <h2>两步验证</h2>
             <span class="security-status" :class="{ active: twoFactorEnabled }">{{ twoFactorEnabled ? "已开启" : "未开启" }}</span>
           </div>
-          <p>在密码之外，再为账号加一道保护。使用验证器应用生成动态码，验证每一次登录。</p>
+          <p>开启后，每次登录还需输入验证器生成的动态码。</p>
         </div>
         <button class="security-action" :class="{ secondary: twoFactorEnabled }" type="button" @click="twoFactorEnabled ? onOpenDisable() : onSetupTwoFactor()">
           {{ twoFactorEnabled ? "管理验证" : "开启两步验证" }}<span class="material-symbols-rounded" aria-hidden="true">arrow_forward</span>
@@ -52,8 +52,7 @@
                 <details class="manual-key">
                   <summary>无法扫码？使用手动密钥</summary>
                   <div class="secret-row">
-                    <code>{{ setupData.secret }}</code
-                    ><button type="button" :aria-label="copied ? '密钥已复制' : '复制密钥'" @click="onCopySecret">
+                    <code>{{ setupData.secret }}</code><button type="button" :aria-label="copied ? '密钥已复制' : '复制密钥'" @click="onCopySecret">
                       <span class="material-symbols-rounded" aria-hidden="true">{{ copied ? "check" : "content_copy" }}</span>
                     </button>
                   </div>

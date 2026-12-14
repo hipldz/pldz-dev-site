@@ -2,7 +2,7 @@
   <div class="content-container">
     <div class="content-header">
       <h1>资源文件</h1>
-      <p>浏览 data/resources 中的公开文件，并复制可直接访问的 URL</p>
+      <p>查看 data/resources 里的公开文件，复制链接。</p>
     </div>
 
     <div class="content-body">

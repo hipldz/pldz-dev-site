@@ -3,7 +3,7 @@
     <div class="content-header user-header">
       <div>
         <h1>用户管理</h1>
-        <p>查看并维护后台账号、权限与基础资料</p>
+        <p>管理账号资料和权限。</p>
       </div>
       <button class="btn btn-outline user-refresh" :class="{ 'is-loading': isLoading }" :disabled="isLoading" @click="refresh">刷新</button>
     </div>

@@ -1,9 +1,8 @@
 <template>
   <div v-if="modelValue" ref="overlay" class="command-overlay" tabindex="-1" @keydown="onPanelKeydown">
     <div class="command-backdrop" @click="close"></div>
-    <div class="command-panel" role="dialog" aria-modal="true" aria-label="全局命令与搜索">
+    <div class="command-panel" role="dialog" aria-modal="true" aria-label="站内搜索">
       <div class="command-search">
-        <span class="command-spark" aria-hidden="true"></span>
         <label class="command-field">
           <span class="material-symbols-rounded command-field__icon" aria-hidden="true">search</span>
           <input
@@ -11,19 +10,19 @@
             v-model="q"
             type="search"
             class="command-input"
-            placeholder="搜索文章，或输入页面名称快速前往…"
+            aria-label="搜文章或页面"
+            placeholder="搜文章、专栏或页面…"
             autocomplete="off"
             @input="onInput"
           />
         </label>
-        <kbd class="command-esc">ESC</kbd>
+        <button class="command-esc" type="button" @click="close" aria-label="关闭搜索"><kbd>Esc</kbd><span>取消</span></button>
       </div>
 
       <div ref="bodyRef" class="command-body">
         <section v-if="!q.trim()" class="command-section" aria-label="快速前往">
           <div class="command-section__heading">
             <span>快速前往</span>
-            <small>COMMANDS</small>
           </div>
           <div class="command-grid">
             <a
@@ -41,15 +40,10 @@
               <span class="command-card__icon material-symbols-rounded" aria-hidden="true">{{ command.icon }}</span>
               <span class="command-card__copy">
                 <strong>{{ command.label }}</strong>
-                <small>{{ command.description }}</small>
+                <small v-if="command.external">hipldz</small>
               </span>
-              <span class="command-card__arrow material-symbols-rounded" aria-hidden="true">arrow_forward</span>
+              <span class="command-card__arrow material-symbols-rounded" aria-hidden="true">{{ command.external ? "north_east" : "arrow_forward" }}</span>
             </a>
-          </div>
-
-          <div class="command-tip">
-            <span class="material-symbols-rounded" aria-hidden="true">keyboard</span>
-            <span>输入关键词搜索全部文章，也可以用 ↑ ↓ 选择、Enter 打开。</span>
           </div>
         </section>
 
@@ -57,14 +51,13 @@
           <div class="command-section__heading">
             <span>搜索结果</span>
             <small v-if="loading">正在加载…</small>
-            <small v-else>{{ combinedResults.length }} RESULTS</small>
+            <small v-else>{{ combinedResults.length }} 条</small>
           </div>
 
           <div v-if="error" class="command-empty">加载文章失败：{{ error }}</div>
           <div v-else-if="!loading && combinedResults.length === 0" class="command-empty">
-            <span class="empty-spark" aria-hidden="true"></span>
-            <strong>没有找到匹配内容</strong>
-            <small>换一个关键词，或者直接输入“白板 / Demo / 文章”。</small>
+            <strong>没找到</strong>
+            <small>换个词试试。</small>
           </div>
 
           <div v-else class="command-results">
@@ -99,8 +92,10 @@
       <footer class="command-footer" aria-hidden="true">
         <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
         <span><kbd>↵</kbd> 打开</span>
-        <span><kbd>ESC</kbd> 关闭</span>
-        <span class="command-footer__brand"><i></i>PLDZ</span>
+
+        <span class="command-footer__brand"
+          ><kbd>{{ shortcutLabel }}</kbd> 搜索</span
+        >
       </footer>
     </div>
   </div>
@@ -108,10 +103,12 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
+import { columnName } from "../utils/presentation";
 import SimpleSearch from "../utils/search-engine.js";
 import { getAllArticles } from "../utils/apis";
 
 const props = defineProps({
+  shortcutLabel: { type: String, default: "Ctrl K" },
   modelValue: { type: Boolean, default: false },
 });
 const emit = defineEmits(["update:modelValue"]);
@@ -149,7 +146,7 @@ const matchingCommands = computed(() => {
       icon: item.icon,
       title: item.label,
       description: item.description,
-      badge: item.external ? "EXTERNAL" : "GO",
+      badge: item.external ? "外链" : "页面",
     }));
 });
 
@@ -161,7 +158,7 @@ const combinedResults = computed(() => {
     icon: "article",
     title: highlight(item).title,
     summary: highlight(item).summary,
-    badge: item.category || "ARTICLE",
+    badge: columnName(item.category) || "文章",
   }));
   return [...matchingCommands.value, ...articles].slice(0, 9);
 });
@@ -222,6 +219,7 @@ function moveSelection(delta) {
 }
 
 function onPanelKeydown(event) {
+  if (event.isComposing) return;
   if (event.key === "Escape") {
     event.preventDefault();
     close();
@@ -237,7 +235,7 @@ function onPanelKeydown(event) {
     moveSelection(-1);
     return;
   }
-  if (event.key === "Enter" && !event.isComposing) {
+  if (event.key === "Enter" && event.target === inputRef.value) {
     event.preventDefault();
     openSelected();
   }
@@ -263,626 +261,238 @@ watch(
 </script>
 
 <style scoped>
-.command-overlay {
+.command-overlay,
+.command-backdrop {
   position: fixed;
   inset: 0;
+}
+.command-overlay {
   z-index: 10010;
+  display: flex;
+  justify-content: center;
+  align-items: start;
+  padding: 14vh 16px 12px;
+  color: var(--site-ink);
 }
 .command-backdrop {
-  position: absolute;
-  inset: 0;
-  background: color-mix(in srgb, var(--app-overlay) 82%, transparent);
+  background: #11224052;
+  backdrop-filter: blur(9px);
 }
 .command-panel {
-  position: absolute;
-  left: 50%;
-  top: max(86px, 10vh);
-  translate: -50% 0;
-  width: min(760px, calc(100vw - 28px));
-  max-height: min(700px, 78vh);
-  overflow: hidden;
+  position: relative;
   display: flex;
   flex-direction: column;
-  border: 1px solid color-mix(in srgb, var(--app-border-strong) 74%, transparent);
-  border-radius: 24px;
-  background: color-mix(in srgb, var(--app-surface) 97%, var(--brand-tint));
-  color: var(--app-text);
+  width: min(640px, 100%);
+  min-width: 0;
+  max-height: 74dvh;
+  overflow: hidden;
+  background: var(--app-surface);
+  border-radius: 22px;
+  border: 1px solid var(--app-border);
   box-shadow:
-    0 28px 90px rgba(22, 29, 45, 0.19),
-    0 3px 18px rgba(22, 29, 45, 0.07);
+    0 28px 86px #0b1c3e38,
+    0 6px 16px #0b1c3e12;
+}
+.command-search,
+.command-field,
+.command-card,
+.command-result,
+.command-section__heading,
+.command-result__topline,
+.command-footer,
+.command-footer span {
+  display: flex;
+  align-items: center;
+  gap: 14px;
 }
 .command-search {
-  position: relative;
-  min-height: 68px;
-  padding: 10px 12px 10px 18px;
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 9px;
+  padding: 20px 24px;
   border-bottom: 1px solid var(--app-border);
 }
-.command-spark,
-.empty-spark,
-.command-footer__brand i {
-  display: inline-block;
-  width: 14px;
-  height: 14px;
-  background: var(--accent);
-  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
-}
-.command-spark {
-  opacity: 0.9;
-}
-.command-field {
+.command-field,
+.command-input,
+.command-result__copy,
+.command-card__copy {
+  flex: 1;
   min-width: 0;
-  display: grid;
-  grid-template-columns: 22px minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
 }
 .command-field__icon {
-  color: var(--app-text-soft);
-  font-size: 20px;
+  font-size: 26px;
+  color: var(--site-blue);
+}
+.command-input,
+.command-esc {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  padding: 0;
 }
 .command-input {
-  width: 100%;
-  min-width: 0;
-  padding: 8px 0;
-  border: 0;
-  outline: 0 !important;
-  background: transparent;
-  color: var(--app-text);
-  font-size: 15px;
-  font-weight: 560;
-  box-shadow: none !important;
+  font-size: 19px;
+  outline: none;
+  line-height: 1.6;
+}
+.command-field .command-input:focus-visible {
+  outline: none;
+}
+.command-search:focus-within {
+  border-color: var(--accent-line);
+  box-shadow: 0 1px var(--accent-weak);
 }
 .command-input::placeholder {
   color: var(--app-text-soft);
 }
-.command-esc,
-.command-footer kbd {
-  border: 1px solid var(--app-border);
-  background: var(--app-surface-sunken);
-  color: var(--app-text-soft);
-  font-family: var(--font-sans);
-  font-size: 9px;
-  font-weight: 700;
-  line-height: 1;
-  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--app-border-strong) 55%, transparent);
-}
 .command-esc {
-  padding: 5px 7px;
-  border-radius: 7px;
+  cursor: pointer;
+  color: var(--app-text-muted);
+}
+.command-esc span {
+  display: none;
+}
+kbd {
+  display: inline-grid;
+  place-items: center;
+  font: 12px var(--font-mono);
+  min-width: 21px;
+  height: 22px;
+  padding: 0 5px;
+  border: 1px solid var(--app-border);
+  border-radius: 5px;
+  background: var(--app-surface-sunken);
 }
 .command-body {
-  min-height: 250px;
   overflow: auto;
   overscroll-behavior: contain;
   padding: 12px;
-}
-.command-section {
-  display: grid;
-  gap: 10px;
+  scroll-padding: 10px;
 }
 .command-section__heading {
-  min-height: 30px;
-  padding: 2px 7px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  color: var(--app-text-muted);
-  font-size: 11px;
-  font-weight: 700;
-}
-.command-section__heading small {
-  color: var(--app-text-soft);
-  font-size: 8.5px;
-  letter-spacing: 0.14em;
-}
-.command-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px;
-}
-.command-card {
-  min-width: 0;
-  min-height: 76px;
-  padding: 12px;
-  display: grid;
-  grid-template-columns: 38px minmax(0, 1fr) 26px;
-  align-items: center;
-  gap: 10px;
-  border: 1px solid transparent;
-  border-radius: 15px;
-  background: var(--app-surface-sunken);
-  color: inherit;
-  text-decoration: none;
-  transition:
-    border-color 160ms var(--app-ease),
-    background-color 160ms var(--app-ease),
-    transform 160ms var(--app-ease);
-}
-.command-card.is-selected {
-  border-color: var(--accent-line);
-  background: var(--app-surface);
-  transform: translateY(-1px);
-}
-.command-card__icon,
-.command-result__icon {
-  width: 38px;
-  height: 38px;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--app-border);
-  border-radius: 12px;
-  background: var(--app-surface);
-  color: var(--accent);
-  font-size: 19px;
-}
-.command-card__copy {
-  min-width: 0;
-  display: grid;
-  gap: 2px;
-}
-.command-card__copy strong {
-  overflow: hidden;
-  color: var(--app-text);
-  font-size: 12.5px;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.command-card__copy small {
-  overflow: hidden;
-  color: var(--app-text-soft);
-  font-size: 10.5px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.command-card__arrow,
-.command-result__arrow {
-  color: var(--app-text-soft);
-  font-size: 16px;
-  transition:
-    transform 160ms var(--app-ease),
-    color 160ms var(--app-ease);
-}
-.command-card.is-selected .command-card__arrow,
-.command-result.is-selected .command-result__arrow {
-  color: var(--accent);
-  transform: translateX(2px);
-}
-.command-tip {
-  min-height: 46px;
-  margin-top: 2px;
-  padding: 0 10px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  border-radius: 13px;
-  color: var(--app-text-soft);
-  font-size: 10.5px;
-}
-.command-tip .material-symbols-rounded {
-  color: var(--accent);
-  font-size: 17px;
-}
-.command-results {
-  display: grid;
-  gap: 3px;
-}
-.command-result {
-  min-width: 0;
-  padding: 10px 11px;
-  display: grid;
-  grid-template-columns: 38px minmax(0, 1fr) 24px;
-  align-items: center;
-  gap: 11px;
-  border: 1px solid transparent;
-  border-radius: 14px;
-  color: inherit;
-  text-decoration: none;
-  transition:
-    border-color 150ms var(--app-ease),
-    background-color 150ms var(--app-ease);
-}
-.command-result.is-selected {
-  border-color: var(--accent-line);
-  background: var(--accent-weak);
-}
-.command-result__copy {
-  min-width: 0;
-  display: grid;
-  gap: 3px;
-}
-.command-result__topline {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.command-result__topline strong {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--app-text);
-  font-size: 12.5px;
-  font-style: normal;
-  font-weight: 680;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.command-result__topline em {
-  flex: 0 0 auto;
-  color: var(--app-text-soft);
-  font-size: 8px;
-  font-style: normal;
-  font-weight: 750;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.command-result__desc {
-  overflow: hidden;
-  color: var(--app-text-muted);
-  font-size: 10.5px;
-  line-height: 1.45;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.command-empty {
-  min-height: 220px;
-  padding: 36px 20px;
-  display: grid;
-  place-items: center;
-  align-content: center;
-  gap: 8px;
-  color: var(--app-text-soft);
-  text-align: center;
-}
-.command-empty .empty-spark {
-  width: 20px;
-  height: 20px;
-  margin-bottom: 3px;
-  opacity: 0.42;
-}
-.command-empty strong {
-  color: var(--app-text-muted);
+  padding: 6px 14px 10px;
   font-size: 13px;
-}
-.command-empty small {
-  max-width: 340px;
-  font-size: 10.5px;
-  line-height: 1.6;
-}
-.command-footer {
-  min-height: 42px;
-  padding: 0 16px;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  border-top: 1px solid var(--app-border);
-  color: var(--app-text-soft);
-  font-size: 9.5px;
-}
-.command-footer span {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.command-footer kbd {
-  min-width: 20px;
-  padding: 3px 5px;
-  border-radius: 5px;
-  text-align: center;
-}
-.command-footer__brand {
-  margin-left: auto;
-  font-weight: 750;
-  letter-spacing: 0.12em;
-}
-.command-footer__brand i {
-  width: 9px;
-  height: 9px;
-  opacity: 0.75;
-}
-:deep(mark) {
-  padding: 0 1px;
-  border-radius: 3px;
-  background: var(--accent-selection);
-  color: inherit;
-}
-
-@media (max-width: 640px) {
-  .command-panel {
-    top: 68px;
-    width: calc(100vw - 16px);
-    max-height: calc(100vh - 78px);
-    border-radius: 20px;
-  }
-  .command-search {
-    min-height: 60px;
-    padding-inline: 14px 10px;
-  }
-  .command-spark {
-    display: none;
-  }
-  .command-search {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .command-grid {
-    grid-template-columns: 1fr;
-  }
-  .command-body {
-    padding: 9px;
-  }
-  .command-footer {
-    display: none;
-  }
-  .command-card {
-    min-height: 68px;
-  }
-}
-
-/* v2.8: give the command palette one memorable surface without adding a library. */
-.command-panel::before {
-  content: "";
-  position: absolute;
-  z-index: 3;
-  inset: 0 14% auto;
-  height: 1px;
-  pointer-events: none;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 50%, transparent), transparent);
-  opacity: 0.78;
-}
-.command-panel::after {
-  content: "";
-  position: absolute;
-  z-index: 0;
-  right: -110px;
-  top: -130px;
-  width: 280px;
-  height: 280px;
-  border: 1px solid color-mix(in srgb, var(--accent) 8%, transparent);
-  border-radius: 50%;
-  pointer-events: none;
-}
-.command-search,
-.command-body,
-.command-footer {
-  position: relative;
-  z-index: 1;
-}
-.command-spark {
-  animation: command-spark-arrive 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-@keyframes command-spark-arrive {
-  from {
-    opacity: 0;
-    transform: rotate(-28deg) scale(0.28);
-  }
-  62% {
-    opacity: 1;
-    transform: rotate(9deg) scale(1.18);
-  }
-  to {
-    opacity: 0.9;
-    transform: rotate(0) scale(1);
-  }
-}
-.command-card.is-selected,
-.command-result.is-selected {
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, #fff 62%, transparent),
-    0 7px 22px color-mix(in srgb, var(--accent) 6%, transparent);
-}
-
-/* v2.9 · spatial command palette */
-.command-backdrop {
-  background:
-    radial-gradient(circle at 50% 18%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 34%),
-    color-mix(in srgb, var(--app-overlay) 87%, transparent);
-}
-.command-panel {
-  border-color: color-mix(in srgb, var(--accent-line) 62%, var(--app-border));
-  border-radius: 28px;
-  background:
-    radial-gradient(circle at 86% -12%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 29%),
-    color-mix(in srgb, var(--app-surface) 96%, var(--brand-tint));
-  box-shadow:
-    0 42px 120px rgba(18, 27, 45, 0.27),
-    0 12px 34px rgba(18, 27, 45, 0.09),
-    inset 0 1px 0 rgba(255, 255, 255, 0.7);
-}
-.command-panel::before {
-  inset: 0 8% auto;
-  height: 2px;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    color-mix(in srgb, #8fb6d2 62%, transparent) 33%,
-    color-mix(in srgb, var(--accent) 72%, transparent) 52%,
-    transparent 100%
-  );
-  opacity: 0.95;
-  animation: command-beam 3.6s ease-in-out infinite;
-}
-.command-panel::after {
-  right: -88px;
-  top: -116px;
-  width: 310px;
-  height: 310px;
-  border-color: color-mix(in srgb, var(--accent) 13%, transparent);
-  box-shadow: inset 0 0 0 38px color-mix(in srgb, var(--accent) 1.8%, transparent);
-}
-.command-search {
-  min-height: 76px;
-}
-.command-input {
-  font-size: 17px;
-  letter-spacing: -0.012em;
-}
-.command-spark {
-  width: 17px;
-  height: 17px;
-  filter: drop-shadow(0 6px 12px color-mix(in srgb, var(--accent) 20%, transparent));
+  color: var(--app-text-muted);
+  justify-content: space-between;
 }
 .command-card,
 .command-result {
-  overflow: hidden;
-  position: relative;
-}
-.command-card::before,
-.command-result::before {
-  content: "";
-  position: absolute;
-  left: -22%;
-  top: -120%;
-  width: 42%;
-  height: 330%;
-  pointer-events: none;
-  opacity: 0;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.7), transparent);
-  transform: rotate(18deg) translateX(-120%);
-  transition:
-    transform 620ms cubic-bezier(0.16, 1, 0.3, 1),
-    opacity 180ms ease;
-}
-.command-card.is-selected,
-.command-result.is-selected {
-  transform: translate3d(3px, -2px, 0) scale(1.008);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.75),
-    0 12px 30px color-mix(in srgb, var(--accent) 9%, transparent);
-}
-.command-card.is-selected::before,
-.command-result.is-selected::before {
-  opacity: 0.42;
-  transform: rotate(18deg) translateX(330%);
-}
-.command-card.is-selected .command-card__icon,
-.command-result.is-selected .command-result__icon {
-  transform: rotate(-3deg) scale(1.06);
-  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 10%, transparent);
+  color: inherit;
+  padding: 13px 14px;
+  text-decoration: none;
+  border-radius: 11px;
+  min-height: 52px;
 }
 .command-card__icon,
 .command-result__icon {
-  transition:
-    transform 280ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 280ms ease;
+  font-size: 21px;
+  color: var(--app-text-muted);
 }
-@keyframes command-beam {
-  0%,
-  100% {
-    transform: scaleX(0.48);
-    opacity: 0.52;
-  }
-  50% {
-    transform: scaleX(1);
-    opacity: 1;
-  }
+.command-card__arrow,
+.command-result__arrow {
+  visibility: hidden;
+  font-size: 18px;
 }
-@media (max-width: 640px) {
+.is-selected,
+.command-body a:focus-visible {
+  background: var(--accent-weak);
+  color: var(--site-blue);
+}
+.is-selected .material-symbols-rounded {
+  color: inherit;
+  visibility: visible;
+}
+strong {
+  font-size: 16px;
+  font-weight: 550;
+}
+small,
+em {
+  font-size: 12px;
+  font-style: normal;
+  color: var(--app-text-muted);
+}
+.command-card small {
+  margin-left: 10px;
+}
+.command-result__topline {
+  justify-content: space-between;
+}
+.command-result__topline strong,
+em,
+.command-result__desc {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+em {
+  max-width: 32%;
+  flex-shrink: 0;
+}
+.command-result__desc {
+  display: block;
+  color: var(--app-text-muted);
+  font-size: 13px;
+  margin-top: 5px;
+}
+:deep(mark) {
+  color: var(--site-blue);
+  background: var(--accent-weak);
+  font-weight: 650;
+}
+.command-empty {
+  display: grid;
+  text-align: center;
+  gap: 8px;
+  padding: 55px 12px;
+  overflow-wrap: anywhere;
+}
+.command-footer {
+  border-top: 1px solid var(--app-border);
+  padding: 13px 25px;
+  gap: 22px;
+  color: var(--app-text-muted);
+  font-size: 12px;
+}
+.command-footer span {
+  gap: 6px;
+}
+.command-footer__brand {
+  margin-left: auto;
+}
+@media (max-width: 650px), (max-height: 520px) {
+  .command-overlay {
+    padding: max(12px, env(safe-area-inset-top)) 10px 10px;
+  }
   .command-panel {
-    border-radius: 22px;
+    max-height: calc(100dvh - 30px - env(safe-area-inset-top));
+    border-radius: 17px;
   }
   .command-search {
-    min-height: 64px;
+    padding: 13px 14px;
+    gap: 6px;
+  }
+  .command-field,
+  .command-card,
+  .command-result {
+    gap: 9px;
   }
   .command-input {
     font-size: 16px;
   }
-}
-@media (prefers-reduced-motion: reduce) {
-  .command-panel::before {
-    animation: none;
-  }
-  .command-card::before,
-  .command-result::before {
+  .command-esc kbd,
+  .command-footer,
+  .command-result__arrow {
     display: none;
   }
-}
-
-/* ============================================================
-   v4.0 · Command palette visual QA
-   ============================================================ */
-.command-panel {
-  top: clamp(74px, 9vh, 108px);
-}
-.command-section__heading small {
-  font-size: 9.5px;
-  line-height: 1.3;
-}
-.command-card__copy strong,
-.command-result__topline strong {
-  line-height: 1.3;
-}
-.command-card__copy small,
-.command-result__desc,
-.command-tip,
-.command-empty small {
-  font-size: 11px;
-  line-height: 1.5;
-}
-.command-result__topline em {
-  font-size: 9px;
-  line-height: 1.3;
-}
-.command-footer {
-  font-size: 10px;
-}
-@media (max-width: 640px) {
-  .command-panel {
-    top: 66px;
-  }
-}
-
-/* v4.1 · Command palette becomes a touch-first sheet on phones */
-@media (max-width: 640px) {
-  .command-backdrop {
-    backdrop-filter: blur(4px);
-  }
-  .command-panel {
-    inset: 62px 6px 6px !important;
-    top: 62px !important;
-    left: 6px !important;
-    width: auto !important;
-    max-height: none !important;
-    translate: 0 0 !important;
-    border-radius: 22px !important;
-  }
-  .command-search {
-    min-height: 64px !important;
-    padding: 9px 12px !important;
-  }
-  .command-input {
-    font-size: 16px !important;
+  .command-esc span {
+    display: block;
+    font-size: 14px;
+    color: var(--site-blue);
   }
   .command-body {
-    min-height: 0 !important;
-    flex: 1;
-    padding: 8px !important;
-  }
-  .command-grid {
-    grid-template-columns: 1fr !important;
-  }
-  .command-card {
-    min-height: 68px !important;
-    grid-template-columns: 40px minmax(0, 1fr) 24px !important;
-  }
-  .command-card__copy strong,
-  .command-result__topline strong {
-    font-size: 13px !important;
-  }
-  .command-card__copy small,
-  .command-result__desc {
-    font-size: 11px !important;
+    padding: 8px;
   }
   .command-result {
-    min-height: 64px;
-    padding: 9px 10px;
-  }
-  .command-panel::after {
-    display: none;
+    padding: 12px 8px;
   }
 }
 </style>

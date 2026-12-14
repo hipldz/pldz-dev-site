@@ -1,17 +1,19 @@
 <template>
   <div class="catalog-card">
     <div class="catalog-card-header">
-      <div><span class="catalog-eyebrow">ON THIS PAGE</span><strong>文章目录</strong></div>
-      <span class="progress">{{ progress }}</span>
+      <strong>文章目录</strong>
+      <span class="progress">{{ progress }}%</span>
     </div>
 
-    <div class="catalog-content">
+    <div class="meter" aria-hidden="true"><span :style="{ width: progress + '%' }"></span></div>
+    <div ref="catalog" class="catalog-content">
       <div v-if="props.headings.length" class="catalog-list">
         <button
           v-for="item in props.headings"
           :key="item.id"
           type="button"
           :class="['catalog-link', `catalog-link--depth-${item.depth}`, { 'is-active': activeId === item.id }]"
+          :aria-current="activeId === item.id ? 'location' : undefined"
           @click="scrollToHeading(item.id)"
         >
           {{ item.text }}
@@ -23,217 +25,116 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, nextTick } from "vue";
-
-const props = defineProps({
-  headings: {
-    type: Array,
-    default: () => [],
+import { ref, watch } from "vue";
+const catalog = ref(null);
+const props = defineProps({ headings: { type: Array, default: () => [] }, progress: Number, activeId: String });
+const emit = defineEmits(["navigate"]);
+watch(
+  () => props.activeId,
+  () => {
+    const list = catalog.value;
+    const active = list?.querySelector(".is-active");
+    if (!active || !list.clientHeight || list.scrollHeight <= list.clientHeight) return;
+    const delta = active.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    if (delta < 0 || delta + active.offsetHeight > list.clientHeight) list.scrollTop += delta - list.clientHeight / 3;
   },
-});
-
-const progress = ref("0%");
-const activeId = ref("");
-
-function handleScroll() {
-  const st = window.scrollY;
-  const sh = document.documentElement.scrollHeight;
-  const ch = window.innerHeight;
-  const maxScroll = sh - ch;
-
-  // 更新进度条
-  progress.value = maxScroll > 0 ? `${Math.floor((st / maxScroll) * 100)}%` : "0%";
-
-  let currentActiveId = "";
-  for (const item of props.headings) {
-    const element = document.getElementById(item.id);
-    if (!element) continue;
-
-    if (element.getBoundingClientRect().top <= 140) {
-      currentActiveId = item.id;
-    } else {
-      break;
-    }
-  }
-
-  activeId.value = currentActiveId;
-}
-
+  { flush: "post" },
+);
 function scrollToHeading(id) {
-  const element = document.getElementById(id);
-  if (!element) return;
-
-  const targetTop = element.getBoundingClientRect().top + window.scrollY - 96;
-  window.scrollTo({ top: targetTop, behavior: "smooth" });
+  const el = document.getElementById(id);
+  if (!el) return;
+  const target = el.getClientRects().length ? el : document.querySelector(".article-title");
+  emit("navigate");
+  window.scrollTo({
+    top: target ? target.getBoundingClientRect().top + window.scrollY - 96 : 0,
+    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+  });
 }
-
-onMounted(() => {
-  window.addEventListener("scroll", handleScroll);
-  nextTick(() => handleScroll());
-});
-
-onUnmounted(() => {
-  window.removeEventListener("scroll", handleScroll);
-});
 </script>
-
 <style scoped>
-.catalog-card {
-  padding-top: 2px;
-}
 .catalog-card-header {
-  margin-bottom: 14px;
   display: flex;
-  align-items: end;
   justify-content: space-between;
-  gap: 12px;
-}
-.catalog-card-header > div {
-  display: grid;
-  gap: 4px;
-}
-.catalog-eyebrow {
-  color: var(--app-text-soft);
-  font-family: var(--font-mono);
-  font-size: 8px;
-  font-weight: 720;
-  letter-spacing: 0.12em;
-  line-height: 1.3;
-}
-.catalog-card-header strong {
-  color: var(--app-text);
-  font-size: 12px;
-  font-weight: 630;
-  line-height: 1.4;
+  align-items: center;
+  font-size: 16px;
+  color: var(--site-ink);
 }
 .progress {
-  min-width: 34px;
-  min-height: 22px;
-  padding: 0 7px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--app-border);
-  border-radius: 999px;
-  color: var(--app-text-soft);
-  font-family: var(--font-mono);
-  font-size: 8px;
-  font-weight: 680;
-  letter-spacing: 0.04em;
+  font: 600 13px var(--font-mono);
+  color: var(--site-blue);
+}
+.meter {
+  height: 3px;
+  margin: 14px 0 18px;
+  border-radius: 3px;
+  background: var(--app-border);
+}
+.meter span {
+  display: block;
+  background: var(--site-blue);
+  height: 100%;
 }
 .catalog-content {
-  position: relative;
-  max-height: calc(100vh - 164px);
-  padding-right: 4px;
-  overflow-y: auto;
+  max-height: calc(100dvh - 204px);
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--app-border-strong) transparent;
 }
 .catalog-list {
-  display: grid;
-  gap: 2px;
+  border-left: 1px solid var(--app-border-strong);
+  margin-left: 1px;
 }
 .catalog-link {
-  position: relative;
+  border: none;
+  background: none;
+  display: block;
   width: 100%;
-  min-width: 0;
-  padding: 7px 8px 7px 15px;
-  overflow: hidden;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--app-text-muted);
-  font: inherit;
-  font-size: 11.5px;
-  line-height: 1.55;
+  padding: 7px 8px 7px 14px;
   text-align: left;
-  text-overflow: ellipsis;
+  font-size: 14px;
+  line-height: 1.55;
+  font-weight: 580;
+  color: var(--site-ink);
   cursor: pointer;
-  transition:
-    color 180ms ease,
-    background-color 180ms ease,
-    transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  overflow-wrap: anywhere;
 }
-.catalog-link::before {
-  content: "";
-  position: absolute;
-  left: 3px;
-  top: 50%;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--app-border-strong);
-  transform: translateY(-50%);
-  transition:
-    background-color 180ms ease,
-    box-shadow 180ms ease,
-    transform 180ms ease;
-}
-.catalog-link:hover {
-  color: var(--app-text);
-  background: color-mix(in srgb, var(--app-surface-sunken) 74%, transparent);
-}
-.catalog-link.is-active {
-  color: var(--app-text);
-  background: color-mix(in srgb, var(--accent-weak) 52%, transparent);
-  font-weight: 620;
-}
-.catalog-link.is-active::before {
-  background: var(--accent);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 8%, transparent);
-  transform: translateY(-50%) scale(1.05);
-}
-.catalog-link--depth-2 {
-  padding-left: 24px;
-  font-size: 11px;
-}
-.catalog-link--depth-2::before {
-  left: 12px;
-}
-.catalog-link--depth-3 {
-  padding-left: 32px;
-  font-size: 10.5px;
-}
-.catalog-link--depth-3::before {
-  left: 20px;
+.catalog-link--depth-3,
+.catalog-link--depth-4,
+.catalog-link--depth-5,
+.catalog-link--depth-6 {
+  font-weight: 440;
+  color: var(--app-text-muted);
+  padding-left: 25px;
+  font-size: 13px;
 }
 .catalog-link--depth-4,
 .catalog-link--depth-5,
 .catalog-link--depth-6 {
-  padding-left: 38px;
-  font-size: 10.5px;
+  padding-left: 34px;
 }
-.catalog-link--depth-4::before,
-.catalog-link--depth-5::before,
-.catalog-link--depth-6::before {
-  left: 26px;
+.catalog-link.is-active,
+.catalog-link:hover {
+  background: var(--accent-weak);
+  color: var(--site-blue);
+  border-radius: 0 9px 9px 0;
+}
+.catalog-link.is-active {
+  box-shadow: inset 3px 0 var(--site-blue);
+  font-weight: 650;
+}
+.catalog-link:focus-visible {
+  outline-offset: -2px;
 }
 .catalog-empty {
-  padding: 8px 0;
-  color: var(--app-text-soft);
-  font-size: 11px;
+  color: var(--app-text-muted);
+  font-size: 14px;
 }
-.catalog-content::-webkit-scrollbar {
-  width: 3px;
-}
-.catalog-content::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--app-text-soft) 24%, transparent);
-  border-radius: 999px;
-}
-.catalog-content::-webkit-scrollbar-track {
-  background: transparent;
-}
-@media (max-width: 768px) {
-  .catalog-card {
-    padding-top: 0;
-  }
+@media (max-width: 700px), (max-width: 840px) and (pointer: coarse) {
   .catalog-content {
     max-height: none;
-    padding-right: 0;
   }
   .catalog-link {
-    min-height: 42px;
-    display: flex;
-    align-items: center;
-    font-size: 13px;
+    min-height: 44px;
   }
 }
 </style>

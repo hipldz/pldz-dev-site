@@ -1,141 +1,149 @@
 <template>
   <MobileDrawer v-model="isMobileMenuOpen" subtitle="文章目录" :show-nav-placeholder="false">
-    <ChapterBlock :headings="headings"></ChapterBlock>
+    <ChapterBlock :headings="headings" :progress="progress" :active-id="activeId" @navigate="closeMobileMenu" />
   </MobileDrawer>
 
   <!-- 顶部导航栏 -->
   <HeaderBar :scroll="true" @toggle-mobile-menu="toggleMobileMenu"></HeaderBar>
 
-  <!-- 主体内容 -->
-  <div :class="['main-container', 'article-layout', { 'is-catalog-hidden': !isCatalogVisible }]" id="article-main-container">
-    <!-- 左侧边栏 -->
-    <aside id="article-catalog" v-show="isCatalogVisible" class="sidebar sidebar-sticky">
-      <div class="sidebar-item sidebar-card sidebar-article-chapter">
-        <ChapterBlock :headings="headings"></ChapterBlock>
-      </div>
-    </aside>
-    <!-- 中间内容区 -->
-    <main class="content article-shell">
-      <div v-if="readError" class="article-header card-surface" role="alert">
-        <h1 class="article-title">{{ readError }}</h1>
-        <p>{{ isShared ? "请联系文章作者获取新的分享链接。" : "请稍后重试。" }}</p>
-      </div>
-      <header v-else class="article-header card-surface">
-        <div class="article-topline">
-          <div class="article-kicker" aria-label="文章信息">
-            <span class="article-signature" aria-hidden="true">✦</span>
-            <span>ARTICLE</span>
-            <i>/</i>
-            <span>{{ article.meta.category || "NOTE" }}</span>
+  <div class="publication">
+    <div class="reading-line" aria-hidden="true" :style="{ transform: 'scaleX(' + progress / 100 + ')' }"></div>
+    <div :class="['article-layout', { 'is-catalog-hidden': !isCatalogVisible }]" id="article-main-container">
+      <main class="content article-shell">
+        <div v-if="readError" class="article-header card-surface" role="alert">
+          <h1 class="article-title">{{ readError }}</h1>
+          <p>{{ isShared ? "请联系文章作者获取新的分享链接。" : "请稍后重试。" }}</p>
+        </div>
+        <header v-else class="article-header card-surface">
+          <div class="article-topline">
+            <a v-if="!isDraft && article.meta.category" class="article-kicker" :href="'/articles/' + encodeURIComponent(article.meta.category)">
+              <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>{{ columnName(article.meta.category) }}</a
+            >
+            <span v-else class="article-kicker">{{ columnName(article.meta.category) }}</span>
           </div>
-          <p class="layout-handnote article-handnote" aria-hidden="true">Read, think, write.</p>
-        </div>
-        <div v-if="isDraft" class="draft-preview-notice">
-          <span>{{ isShared ? "草稿 · 临时分享" : "草稿 · DRAFT · 仅管理员可见" }}</span>
-          <span v-if="isShared && expiresAt">有效至 {{ new Date(expiresAt).toLocaleString() }}</span>
-          <a v-if="!isShared || store.state.authState.isadmin" href="/admin/drafts">返回草稿列表</a>
-        </div>
-        <h1 class="article-title">{{ article.meta.title }}</h1>
-        <div class="article-meta">
-          <time class="article-meta-item" :datetime="article.meta.date">{{ article.meta.date }}</time>
-          <span v-if="!isDraft">{{ article.views }} 次阅读</span>
-          <span v-if="headings.length">{{ headings.length }} 个章节</span>
-        </div>
-        <div v-if="article.meta.tags?.length" class="article-tags" aria-label="文章标签">
-          <span v-for="tag in article.meta.tags.slice(0, 5)" :key="tag">{{ tag }}</span>
-        </div>
-      </header>
+          <div v-if="isDraft" class="draft-preview-notice">
+            <span>{{ isShared ? "草稿 · 临时分享" : "草稿 · 仅管理员可见" }}</span>
+            <span v-if="isShared && expiresAt">有效至 {{ new Date(expiresAt).toLocaleString() }}</span>
+            <a v-if="!isShared || store.state.authState.isadmin" href="/admin/drafts">返回草稿列表</a>
+          </div>
+          <h1 class="article-title">{{ article.meta.title }}</h1>
+          <div class="article-meta">
+            <time class="article-meta-item" :datetime="article.meta.date">{{ article.meta.date }}</time>
+            <span v-if="!isDraft">{{ article.views }} 次阅读</span>
+            <span v-if="headings.length">{{ headings.length }} 个章节</span>
+          </div>
+          <div v-if="article.meta.tags?.length" class="article-tags" aria-label="文章标签">
+            <span v-for="tag in article.meta.tags.slice(0, 5)" :key="tag">{{ tag }}</span>
+          </div>
+        </header>
 
-      <div v-if="!readError" class="article-content card-surface" @click="onArticleContentClick">
-        <article class="markdown-body" v-html="renderedHtml"></article>
-      </div>
-      <div v-if="!isDraft" class="next-previous-article card-surface">
-        <span>其他文章</span>
-        <PrevNext :id="article.id" :category="article.meta.category"></PrevNext>
-      </div>
-      <div v-if="!isDraft" class="comments-content card-surface">
-        <span> 评论留言 </span>
-        <CommentForm :article-id="article.id"></CommentForm>
-      </div>
-    </main>
-  </div>
+        <div v-if="!readError" class="article-content card-surface" @click="onArticleContentClick">
+          <article
+            ref="readingBody"
+            class="markdown-body"
+            :class="{ 'same-title': headings[0]?.depth === 1 && headings[0]?.text === article.meta.title }"
+            v-html="renderedHtml"
+          ></article>
+        </div>
+        <div v-if="!isDraft" class="next-previous-article card-surface">
+          <span>其他文章</span>
+          <PrevNext :id="article.id" :category="article.meta.category"></PrevNext>
+        </div>
+        <div v-if="!isDraft" class="comments-content card-surface">
+          <span> 留言 </span>
+          <CommentForm :article-id="article.id"></CommentForm>
+        </div>
+      </main>
 
-  <div class="fab-container" aria-label="文章快捷操作">
-    <div class="fab-actions">
-      <button
-        v-if="headings.length"
-        class="fab-item fab-scroll fab-catalog"
-        type="button"
-        :aria-expanded="isCatalogVisible"
-        aria-controls="article-catalog"
-        :title="isCatalogVisible ? '关闭文章目录' : '显示文章目录'"
-        :aria-label="isCatalogVisible ? '关闭文章目录' : '显示文章目录'"
-        @click="toggleCatalog"
-      >
-        <span class="fab-emoji" aria-hidden="true">✦</span><span class="fab-direction fab-catalog__icon" aria-hidden="true">☷</span>
-      </button>
-      <button class="fab-item fab-scroll" type="button" @click="onToTop" id="to-top" title="回到顶部" aria-label="回到顶部">
-        <span class="fab-emoji" aria-hidden="true">✦</span><span class="fab-direction" aria-hidden="true">↑</span>
-      </button>
-      <button class="fab-item fab-scroll" type="button" @click="onToBottom" id="to-bottom" title="前往底部" aria-label="前往底部">
-        <span class="fab-emoji" aria-hidden="true">✦</span><span class="fab-direction" aria-hidden="true">↓</span>
-      </button>
-      <button
-        v-show="article.meta.csdn"
-        class="fab-item fab-brand fab-external"
-        type="button"
-        id="to-csdn"
-        @click="onGotoLink(article.meta.csdn)"
-        title="CSDN"
-        aria-label="打开 CSDN"
-      >
-        <span class="fab-external__letter" aria-hidden="true">C</span>
-      </button>
-      <button
-        v-show="article.meta.juejin"
-        class="fab-item fab-brand fab-external"
-        type="button"
-        id="to-juejin"
-        @click="onGotoLink(article.meta.juejin)"
-        title="掘金"
-        aria-label="打开掘金"
-      >
-        <span class="fab-external__letter" aria-hidden="true">J</span>
-      </button>
-      <button
-        v-show="article.meta.github"
-        class="fab-item fab-brand fab-external"
-        type="button"
-        id="to-github"
-        @click="onGotoLink(article.meta.github)"
-        title="GitHub"
-        aria-label="打开 GitHub"
-      >
-        <span class="fab-external__letter" aria-hidden="true">G</span>
-      </button>
-      <button
-        v-show="article.meta.gitee"
-        class="fab-item fab-brand fab-external"
-        type="button"
-        id="to-gitee"
-        @click="onGotoLink(article.meta.gitee)"
-        title="Gitee"
-        aria-label="打开 Gitee"
-      >
-        <span class="fab-external__letter" aria-hidden="true">G</span>
-      </button>
+      <aside id="article-catalog" v-show="isCatalogVisible" class="sidebar sidebar-sticky">
+        <div class="sidebar-item sidebar-card sidebar-article-chapter">
+          <ChapterBlock :headings="headings" :progress="progress" :active-id="activeId" @navigate="closeMobileMenu" />
+        </div>
+      </aside>
     </div>
+
+    <div class="fab-container" aria-label="文章快捷操作">
+      <div class="fab-actions">
+        <button v-if="headings.length" class="mobile-catalog" type="button" :aria-expanded="isMobileMenuOpen" @click="toggleMobileMenu">
+          <span class="material-symbols-rounded" aria-hidden="true">notes</span>目录
+        </button>
+        <span class="mobile-progress">已读 {{ progress }}%</span>
+        <button
+          v-if="headings.length"
+          class="fab-item fab-scroll fab-catalog"
+          type="button"
+          :aria-expanded="isCatalogVisible"
+          aria-controls="article-catalog"
+          :title="isCatalogVisible ? '关闭文章目录' : '显示文章目录'"
+          :aria-label="isCatalogVisible ? '关闭文章目录' : '显示文章目录'"
+          @click="toggleCatalog"
+        >
+          <span class="material-symbols-rounded" aria-hidden="true">notes</span>
+        </button>
+        <button class="fab-item fab-scroll" type="button" @click="onToTop" id="to-top" title="回到顶部" aria-label="回到顶部">
+          <span class="fab-direction" aria-hidden="true">↑</span>
+        </button>
+        <button class="fab-item fab-scroll" type="button" @click="onToBottom" id="to-bottom" title="前往底部" aria-label="前往底部">
+          <span class="fab-direction" aria-hidden="true">↓</span>
+        </button>
+        <button
+          v-show="article.meta.csdn"
+          class="fab-item fab-brand fab-external"
+          type="button"
+          id="to-csdn"
+          @click="onGotoLink(article.meta.csdn)"
+          title="CSDN"
+          aria-label="打开 CSDN"
+        >
+          <span class="fab-external__letter" aria-hidden="true">C</span>
+        </button>
+        <button
+          v-show="article.meta.juejin"
+          class="fab-item fab-brand fab-external"
+          type="button"
+          id="to-juejin"
+          @click="onGotoLink(article.meta.juejin)"
+          title="掘金"
+          aria-label="打开掘金"
+        >
+          <span class="fab-external__letter" aria-hidden="true">J</span>
+        </button>
+        <button
+          v-show="article.meta.github"
+          class="fab-item fab-brand fab-external"
+          type="button"
+          id="to-github"
+          @click="onGotoLink(article.meta.github)"
+          title="GitHub"
+          aria-label="打开 GitHub"
+        >
+          <span class="fab-external__letter" aria-hidden="true">G</span>
+        </button>
+        <button
+          v-show="article.meta.gitee"
+          class="fab-item fab-brand fab-external"
+          type="button"
+          id="to-gitee"
+          @click="onGotoLink(article.meta.gitee)"
+          title="Gitee"
+          aria-label="打开 Gitee"
+        >
+          <span class="fab-external__letter" aria-hidden="true">G</span>
+        </button>
+      </div>
+    </div>
+
+    <ArticleImageLightbox v-model="isLightboxOpen" :images="articleImages" :initial-index="lightboxInitialIndex" />
+
+    <!-- 底部的信息栏 -->
+    <FooterBar class="reader-footer" />
   </div>
-
-  <ArticleImageLightbox v-model="isLightboxOpen" :images="articleImages" :initial-index="lightboxInitialIndex" />
-
-  <!-- 底部的信息栏 -->
-  <FooterBar></FooterBar>
 </template>
 
 <script setup>
 import "highlight.js/styles/github-dark.css";
 
+import { columnName } from "../utils/presentation";
 import HeaderBar from "../components/HeaderBar.vue";
 import FooterBar from "../components/FooterBar.vue";
 import MobileDrawer from "../components/MobileDrawer.vue";
@@ -173,6 +181,57 @@ const markdown = computed(() => renderMarkdown(article.value.content || ""));
 const renderedHtml = computed(() => markdown.value.html);
 const headings = computed(() => markdown.value.headings);
 const articleImages = computed(() => markdown.value.images);
+
+const readingBody = ref(null);
+const progress = ref(0);
+const activeId = ref("");
+let frame = 0;
+let observer;
+
+function measureReading() {
+  frame = 0;
+  const body = readingBody.value;
+  if (!body || !body.isConnected) return;
+  const { top, height } = body.getBoundingClientRect();
+  const end = window.scrollY + top + height - window.innerHeight;
+  progress.value = end > 0 ? Math.max(0, Math.min(100, Math.floor((100 * window.scrollY) / end))) : height > 0 ? 100 : 0;
+  let current = "";
+  for (const heading of headings.value) {
+    const el = document.getElementById(heading.id);
+    if (!el || !el.getClientRects().length) continue;
+    if (el.getBoundingClientRect().top > 135) break;
+    current = heading.id;
+  }
+  activeId.value = current;
+}
+
+function scheduleMeasure() {
+  if (!frame) frame = requestAnimationFrame(measureReading);
+}
+function startReading() {
+  window.addEventListener("scroll", scheduleMeasure, { passive: true });
+  window.addEventListener("resize", scheduleMeasure);
+  if (!observer && typeof ResizeObserver !== "undefined") observer = new ResizeObserver(scheduleMeasure);
+  if (readingBody.value) observer?.observe(readingBody.value);
+  scheduleMeasure();
+}
+function stopReading() {
+  window.removeEventListener("scroll", scheduleMeasure);
+  window.removeEventListener("resize", scheduleMeasure);
+  observer?.disconnect();
+  cancelAnimationFrame(frame);
+  frame = 0;
+}
+watch(readingBody, (body, previous) => {
+  if (previous) observer?.unobserve(previous);
+  if (body) observer?.observe(body);
+  scheduleMeasure();
+});
+watch(headings, scheduleMeasure, { flush: "post" });
+onMounted(startReading);
+onActivated(startReading);
+onDeactivated(stopReading);
+onBeforeUnmount(stopReading);
 
 function closeMobileMenu() {
   isMobileMenuOpen.value = false;
@@ -301,8 +360,6 @@ watch(
 </script>
 
 <style scoped>
-@import url("../assets/views/main-container.css");
-
 .draft-preview-notice {
   margin-bottom: 18px;
   padding: 10px 14px;
@@ -323,158 +380,10 @@ watch(
   text-underline-offset: 3px;
 }
 
-:global(body) {
-  background: radial-gradient(circle at 84% 9%, color-mix(in srgb, var(--accent) 4.5%, transparent), transparent 27rem), var(--app-bg);
-  color: var(--app-text);
-}
-
-.article-layout {
-  max-width: 1280px;
-  padding-top: var(--app-page-top);
-  padding-left: 20px;
-  padding-right: 20px;
-  padding-bottom: 40px;
-  gap: 48px;
-  align-items: flex-start;
-}
-
-.article-layout.is-catalog-hidden {
-  justify-content: center;
-}
-
-.article-layout.is-catalog-hidden .content.article-shell {
-  flex: 0 1 860px;
-  width: min(100%, 860px);
-  margin-inline: auto;
-}
-
-.card-surface,
-.sidebar-card,
-.article-shell {
-  background: transparent;
-  border: none;
-  border-radius: 0;
-  box-shadow: none;
-}
-
-.sidebar {
-  box-sizing: border-box;
-  background: transparent;
-  border-radius: 0;
-  padding: 8px 24px 0 0;
-  border-right: none;
-}
-
-.sidebar-sticky {
-  position: sticky;
-  top: 92px;
-  height: calc(100vh - 92px);
-}
-
-.sidebar-article-chapter {
-  max-height: calc(100vh - 120px);
-}
-
-.article-shell {
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  display: grid;
-  gap: 24px;
-  max-width: none;
-  min-width: 0;
-  padding-left: 4px;
-}
-
-.content.article-shell {
-  max-width: 880px;
-  width: 100%;
-}
-
-.article-header {
-  padding: 8px 0 0;
-  background: transparent;
-  border: none;
-  border-radius: 0;
-  box-shadow: none;
-  max-width: 760px;
-}
-
-.article-title {
-  font-size: clamp(30px, 4.2vw, 44px);
-  font-weight: 800;
-  color: var(--app-text);
-  margin: 0 0 14px;
-  line-height: 1.08;
-  letter-spacing: -0.015em;
-  display: none;
-}
-
-.article-meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-  color: var(--app-text-muted);
-  font-size: 13px;
-}
-
-.article-meta span {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-  padding: 0;
-  background: transparent;
-}
-
-.article-meta-item {
-  color: var(--accent);
-}
-
-.article-content {
-  padding: 0;
-  line-height: 1.8;
-  font-size: 16px;
-  max-width: 760px;
-}
-
-.next-previous-article {
-  padding: 22px 0 0;
-  background: transparent;
-  border: none;
-  border-top: 1px solid var(--app-border);
-  border-radius: 0;
-  max-width: 760px;
-}
-
-.comments-content {
-  padding: 22px 0 0;
-  min-height: 600px;
-  background: transparent;
-  border: none;
-  border-top: 1px solid var(--app-border);
-  border-radius: 0;
-  max-width: 760px;
-}
-
-.comments-content span,
-.next-previous-article span {
-  display: inline-block;
-  margin-bottom: 18px;
-  font-family: var(--font-display);
-  font-size: 19px;
-  font-weight: 600;
-  color: var(--app-text);
-}
-
-.sidebar-card {
-  overflow: hidden;
-}
-
 .markdown-body {
   color: var(--app-text);
-  font-size: 16px;
-  line-height: 1.85;
+  font-size: 17px;
+  line-height: 1.92;
   word-break: break-word;
   max-width: 100%;
 }
@@ -512,8 +421,7 @@ watch(
 }
 
 .markdown-body :deep(h2) {
-  font-family: var(--font-display);
-  font-size: clamp(23px, 2.4vw, 30px);
+  font-size: clamp(22px, 2.2vw, 28px);
   padding-bottom: 0;
   border-bottom: 0;
 }
@@ -567,7 +475,7 @@ watch(
   max-height: 480px;
   line-height: 1.7;
   border-radius: var(--app-radius-lg);
-  background: #25334b;
+  background: #192336;
   color: #e8eaed;
   overflow: auto;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
@@ -584,7 +492,7 @@ watch(
   max-width: 100%;
   border-radius: var(--app-radius-lg);
   overflow: hidden;
-  background: #25334b;
+  background: #192336;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
 }
 
@@ -594,7 +502,7 @@ watch(
   justify-content: space-between;
   gap: 12px;
   padding: 10px 14px;
-  background: rgba(255, 255, 255, 0.025);
+  background: #222f46;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
@@ -678,7 +586,7 @@ watch(
 }
 
 .markdown-body :deep(.markdown-image-link::after) {
-  content: "✦  查看原图";
+  content: "查看原图";
   position: absolute;
   right: 12px;
   bottom: 12px;
@@ -759,1131 +667,267 @@ watch(
   border-bottom: none;
 }
 
-.top-icon {
-  background: url("../assets/svgs/top-48.svg") no-repeat center;
-  background-size: 60%;
-}
-
-.message-icon {
-  background: url("../assets/svgs/message-48.svg") no-repeat center;
-  background-size: 60%;
-}
-
-.fab-container {
+.reading-line {
   position: fixed;
-  right: 18px;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 50;
+  inset: 0 0 auto;
+  height: 3px;
+  transform-origin: left;
+  background: var(--site-blue);
+  z-index: 1100;
+  pointer-events: none;
+}
+.article-layout {
+  width: min(1180px, 100% - 2 * var(--app-page-gutter));
+  margin: auto;
   display: flex;
-  flex-direction: column;
+  align-items: flex-start;
+  gap: clamp(30px, 5vw, 78px);
+  justify-content: center;
+  padding: 116px 35px 50px 12px;
+  min-height: 85vh;
+}
+.sidebar {
+  flex: 0 0 clamp(180px, 19vw, 244px);
+  position: sticky;
+  top: 108px;
+  min-width: 0;
+  padding-top: 7px;
+}
+.article-shell {
+  flex: 1;
+  min-width: 0;
+  max-width: 756px;
+  color: var(--site-ink);
+}
+.is-catalog-hidden {
+  padding-inline: 0;
+}
+.article-header {
+  padding-bottom: 25px;
+  border-bottom: 1px solid var(--app-border-strong);
+  margin-bottom: 30px;
+}
+.article-topline,
+.article-kicker,
+.article-meta,
+.article-tags {
+  display: flex;
   align-items: center;
   gap: 12px;
+  flex-wrap: wrap;
 }
-
-.fab-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  align-items: center;
-}
-
-.fab-item {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background-color: var(--brand-tint);
-  border: 1px solid var(--accent-line);
-  box-shadow: var(--app-shadow-sm);
-  background-size: 60% !important;
-  background-position: center !important;
-  background-repeat: no-repeat !important;
-}
-
-/* Article image lightbox --------------------------------------------------- */
-.image-lightbox {
-  position: fixed;
-  inset: 0;
-  z-index: 10006;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: 18px;
-  padding: 18px clamp(18px, 3vw, 42px) 28px;
-  background:
-    radial-gradient(circle at 50% 18%, color-mix(in srgb, var(--brand-tint) 72%, transparent), transparent 34%),
-    color-mix(in srgb, var(--app-bg) 90%, rgba(7, 13, 24, 0.22));
-  backdrop-filter: blur(18px) saturate(0.9);
-  -webkit-backdrop-filter: blur(18px) saturate(0.9);
-}
-
-.image-lightbox__chrome {
-  display: flex;
-  align-items: center;
+.article-topline {
   justify-content: space-between;
-  gap: 18px;
-  min-height: 46px;
+  margin-bottom: 18px;
 }
-
-.image-lightbox__meta,
-.image-lightbox__actions {
-  display: flex;
-  align-items: center;
-}
-
-.image-lightbox__meta {
-  gap: 9px;
-  color: var(--app-text-muted);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-}
-
-.image-lightbox__signature {
-  color: var(--accent);
-  font-size: 15px;
-}
-
-.image-lightbox__actions {
-  gap: 8px;
-}
-
-.image-lightbox__source,
-.image-lightbox__close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 42px;
-  border: 1px solid var(--app-border);
-  background: color-mix(in srgb, var(--app-surface) 90%, transparent);
-  color: var(--app-text);
-  box-shadow: var(--app-shadow-sm);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-}
-
-.image-lightbox__source {
-  gap: 7px;
-  padding: 0 15px;
-  border-radius: 999px;
-  font-size: 12px;
+.article-kicker {
+  color: var(--site-blue);
   font-weight: 600;
+  gap: 6px;
+  font-size: 15px;
   text-decoration: none;
 }
 
-.image-lightbox__source:hover {
-  color: var(--accent);
-  border-color: var(--accent-line);
-}
-
-.image-lightbox__close {
-  width: 42px;
-  padding: 0;
-  border-radius: 50%;
-  font-family: var(--font-display);
-  font-size: 24px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.image-lightbox__figure {
-  position: relative;
-  min-width: 0;
-  min-height: 0;
-  margin: 0;
-  display: grid;
-  place-items: center;
-  align-content: center;
-  gap: 12px;
-}
-
-.image-lightbox__image {
-  display: block;
-  max-width: min(94vw, 1600px);
-  max-height: calc(100vh - 126px);
-  width: auto;
-  height: auto;
-  object-fit: contain;
-  border-radius: clamp(12px, 1.5vw, 20px);
-  box-shadow: 0 28px 90px rgba(28, 43, 68, 0.16);
-  opacity: 1;
-  transform: scale(1);
-  transition:
-    opacity 180ms ease,
-    transform 260ms cubic-bezier(0.2, 0.75, 0.25, 1);
-}
-
-.image-lightbox__figure.is-loading .image-lightbox__image {
-  opacity: 0;
-  transform: scale(0.985);
-}
-
-.image-lightbox__loading,
-.image-lightbox__error {
-  position: absolute;
-  inset: 50% auto auto 50%;
-  transform: translate(-50%, -50%);
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  color: var(--app-text-muted);
-  text-align: center;
-}
-
-.image-lightbox__loading {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-}
-
-.image-lightbox__loading-mark {
-  color: var(--accent);
-  font-size: 25px;
-  animation: lightboxPulse 1.1s ease-in-out infinite alternate;
-}
-
-.image-lightbox__error {
-  width: min(320px, 80vw);
-  padding: 24px;
-  border: 1px solid var(--app-border);
-  border-radius: 20px;
-  background: var(--app-surface);
-  box-shadow: var(--app-shadow-md);
-}
-
-.image-lightbox__error strong {
-  color: var(--app-text);
-  font-size: 15px;
-}
-
-.image-lightbox__error span:last-child {
-  font-size: 12px;
-  line-height: 1.65;
-}
-
-.image-lightbox__error-mark {
-  color: var(--accent);
-  font-size: 22px;
-}
-
-.image-lightbox__caption {
-  max-width: min(720px, 86vw);
-  color: var(--app-text-muted);
-  font-size: 12px;
-  line-height: 1.5;
-  text-align: center;
-}
-
-.image-lightbox-enter-active,
-.image-lightbox-leave-active {
-  transition: opacity 180ms ease;
-}
-
-.image-lightbox-enter-active .image-lightbox__figure,
-.image-lightbox-leave-active .image-lightbox__figure {
-  transition:
-    transform 240ms cubic-bezier(0.2, 0.75, 0.25, 1),
-    opacity 180ms ease;
-}
-
-.image-lightbox-enter-from,
-.image-lightbox-leave-to {
-  opacity: 0;
-}
-
-.image-lightbox-enter-from .image-lightbox__figure {
-  opacity: 0;
-  transform: scale(0.975);
-}
-
-.image-lightbox-leave-to .image-lightbox__figure {
-  opacity: 0;
-  transform: scale(0.99);
-}
-
-@keyframes lightboxPulse {
-  from {
-    opacity: 0.42;
-    transform: scale(0.92) rotate(0deg);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1.08) rotate(12deg);
-  }
-}
-
-/* 响应式设计 */
-@media (max-width: 1200px) {
-}
-
-@media (max-width: 992px) {
-}
-
-@media (max-width: 768px) {
-  .fab-container {
-    top: auto;
-    bottom: 16px;
-    right: 16px;
-    max-width: calc(100% - 32px);
-    transform: none;
-  }
-
-  .fab-actions {
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 8px;
-  }
-
-  .article-layout {
-    padding-top: 88px;
-    padding-left: 14px;
-    padding-right: 14px;
-    gap: 16px;
-    max-width: 100%;
-  }
-
-  .sidebar-sticky {
-    position: static;
-    height: auto;
-  }
-
-  .sidebar {
-    width: 100%;
-    padding: 0 0 12px;
-    border-right: none;
-    border-bottom: 1px solid var(--app-border);
-  }
-
-  .article-title {
-    font-size: 30px;
-  }
-
-  .article-header,
-  .article-content,
-  .next-previous-article,
-  .comments-content {
-    padding-left: 0;
-    padding-right: 0;
-    max-width: none;
-  }
-
-  .article-shell {
-    padding-left: 0;
-  }
-
-  .markdown-body :deep(pre) {
-    padding: 16px 16px 18px;
-    border-radius: 15px;
-    font-size: 13px;
-    line-height: 1.7;
-  }
-
-  .markdown-body :deep(.code-block) {
-    border-radius: 16px;
-  }
-
-  .markdown-body :deep(.code-block__header) {
-    padding: 9px 12px;
-  }
-
-  .markdown-body :deep(.code-block__lang),
-  .markdown-body :deep(.code-block__copy) {
-    font-size: 11px;
-  }
-
-  .markdown-body :deep(.code-block pre) {
-    padding: 14px 14px 16px;
-  }
-
-  .markdown-body :deep(.code-block .hljs) {
-    font-size: 12.5px;
-    line-height: 1.7;
-  }
-}
-
-@media (max-width: 480px) {
-  .article-layout {
-    padding-left: 16px;
-    padding-right: 16px;
-  }
-
-  .article-title {
-    font-size: 24px;
-  }
-
-  .markdown-body :deep(code) {
-    padding: 0.12em 0.34em;
-    font-size: 0.84em;
-  }
-
-  .markdown-body :deep(pre) {
-    padding: 14px 14px 16px;
-    border-radius: 14px;
-    font-size: 13px;
-    line-height: 1.65;
-  }
-
-  .markdown-body :deep(.code-block) {
-    margin: 1em 0;
-    border-radius: 14px;
-  }
-
-  .markdown-body :deep(.code-block__header) {
-    padding: 8px 10px;
-    gap: 8px;
-  }
-
-  .markdown-body :deep(.code-block__lang) {
-    min-width: 0;
-    font-size: 11px;
-    letter-spacing: 0.05em;
-  }
-
-  .markdown-body :deep(.code-block__copy) {
-    flex: 0 0 auto;
-    padding: 4px 8px;
-    font-size: 11px;
-  }
-
-  .markdown-body :deep(.code-block pre) {
-    padding: 12px 12px 14px;
-  }
-
-  .markdown-body :deep(.code-block .hljs) {
-    font-size: 12px;
-    line-height: 1.65;
-  }
-}
-
-/* 横屏小屏幕优化 */
-@media (max-width: 768px) and (orientation: landscape) {
-}
-
-@media (max-width: 640px) {
-  .image-lightbox {
-    gap: 10px;
-    padding: 10px 10px max(16px, env(safe-area-inset-bottom));
-  }
-
-  .image-lightbox__chrome {
-    min-height: 44px;
-  }
-
-  .image-lightbox__meta {
-    font-size: 9px;
-  }
-
-  .image-lightbox__source {
-    min-height: 40px;
-    padding: 0 12px;
-  }
-
-  .image-lightbox__close {
-    width: 40px;
-    height: 40px;
-    min-height: 40px;
-  }
-
-  .image-lightbox__image {
-    max-width: calc(100vw - 20px);
-    max-height: calc(100vh - 102px - env(safe-area-inset-bottom));
-    border-radius: 12px;
-  }
-
-  .markdown-body :deep(.markdown-image-link::after) {
-    opacity: 1;
-    transform: none;
-    right: 8px;
-    bottom: 8px;
-    min-height: 28px;
-    padding: 0 9px;
-    font-size: 10px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .image-lightbox__loading-mark {
-    animation: none;
-  }
-  .image-lightbox__image,
-  .image-lightbox-enter-active,
-  .image-lightbox-leave-active,
-  .image-lightbox-enter-active .image-lightbox__figure,
-  .image-lightbox-leave-active .image-lightbox__figure {
-    transition: none;
-  }
-}
-
-/* ============================================================
-   v4.0 · Article reading QA — prevent glyph clipping and drift
-   ============================================================ */
-.article-layout {
-  width: min(1180px, calc(100% - 2 * var(--app-page-gutter)));
-  max-width: 1180px;
-  padding-left: 0;
-  padding-right: 0;
-  gap: clamp(34px, 4vw, 54px);
-}
-.content.article-shell {
-  max-width: 820px;
-}
-.article-header,
-.article-content,
-.next-previous-article,
-.comments-content {
-  max-width: 760px;
-}
-.article-meta {
-  gap: 7px 16px;
-  font-size: 12.5px;
-  line-height: 1.5;
-}
-.markdown-body {
-  font-size: 16px;
-  line-height: 1.86;
-}
-.markdown-body :deep(h1),
-.markdown-body :deep(h2),
-.markdown-body :deep(h3),
-.markdown-body :deep(h4),
-.markdown-body :deep(h5),
-.markdown-body :deep(h6) {
-  overflow: visible;
-  text-wrap: balance;
-  line-height: 1.34;
-  padding-bottom: 0.03em;
-}
-.markdown-body :deep(p),
-.markdown-body :deep(li) {
-  text-wrap: pretty;
-}
-@media (max-width: 900px) {
-  .article-layout {
-    width: min(100%, calc(100% - 28px));
-  }
-}
-@media (max-width: 640px) {
-  .article-layout {
-    width: min(100%, calc(100% - 22px));
-    gap: 22px;
-  }
-  .markdown-body {
-    font-size: 15.5px;
-  }
-}
-
-/* ============================================================
-   v4.1 · Article mobile reading contract
-   ============================================================ */
-@media (max-width: 700px), (max-width: 840px) and (pointer: coarse) {
-  .article-layout {
-    width: 100% !important;
-    max-width: 100% !important;
-    display: block !important;
-    padding: 76px 16px 42px !important;
-  }
-  .sidebar {
-    display: none !important;
-  }
-  .fab-catalog {
-    display: none !important;
-  }
-  .content.article-shell,
-  .article-shell,
-  .article-header,
-  .article-content,
-  .next-previous-article,
-  .comments-content {
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-  }
-  .article-shell {
-    padding: 0 !important;
-    gap: 20px !important;
-  }
-  .article-meta {
-    gap: 6px 12px !important;
-    font-size: 11.5px !important;
-  }
-  .markdown-body {
-    font-size: 15.5px !important;
-    line-height: 1.82 !important;
-    overflow-wrap: anywhere;
-  }
-  .markdown-body :deep(img) {
-    max-width: 100% !important;
-    height: auto !important;
-  }
-  .markdown-body :deep(table) {
-    min-width: 560px;
-  }
-  .markdown-body :deep(.table-wrapper),
-  .markdown-body :deep(table) {
-    overflow-x: auto;
-  }
-  .markdown-body :deep(pre),
-  .markdown-body :deep(.code-block) {
-    max-width: 100% !important;
-    overflow-x: auto !important;
-  }
-  .fab-container {
-    right: 12px !important;
-    bottom: 12px !important;
-  }
-  .fab-item {
-    width: 42px !important;
-    height: 42px !important;
-  }
-}
-@media (max-width: 430px) {
-  .article-layout {
-    padding-inline: 13px !important;
-  }
-  .markdown-body {
-    font-size: 15px !important;
-  }
-}
-
-/* ============================================================
-   v4.4 · Reading folio — quiet editorial rhythm, richer details
-   ============================================================ */
-.article-layout {
-  width: min(1160px, calc(100% - 2 * var(--app-page-gutter)));
-  max-width: 1160px;
-  gap: clamp(38px, 4.8vw, 64px);
-  padding-top: 118px;
-}
-.sidebar {
-  width: 214px;
-  flex: 0 0 214px;
-  padding: 8px 22px 0 0;
-}
-.sidebar-sticky {
-  top: 106px;
-  height: calc(100vh - 118px);
-}
-.sidebar-article-chapter {
-  max-height: calc(100vh - 142px);
-}
-.content.article-shell {
-  width: min(100%, 860px);
-  max-width: 860px;
-  gap: 32px;
-  padding-left: 0;
-}
-.article-header,
-.article-content,
-.next-previous-article,
-.comments-content {
-  max-width: 840px;
-}
-.article-header {
-  position: relative;
-  padding: 2px 0 26px;
-  border-bottom: 1px solid color-mix(in srgb, var(--app-border-strong) 70%, transparent);
-}
-.article-header::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: -1px;
-  width: 68px;
-  height: 1px;
-  background: color-mix(in srgb, var(--accent) 72%, var(--app-border-strong));
-}
-.article-kicker {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 17px;
-  color: var(--app-text-soft);
-  font-family: var(--font-mono);
-  font-size: 9px;
-  font-weight: 730;
-  letter-spacing: 0.12em;
-  line-height: 1.4;
-  text-transform: uppercase;
-}
-.article-kicker i {
-  color: var(--app-border-strong);
-  font-style: normal;
-}
-.article-signature {
-  display: inline-grid;
-  width: 20px;
-  height: 20px;
-  place-items: center;
-  color: var(--accent);
-  font-family: var(--font-sans);
-  font-size: 15px;
-  line-height: 1;
-}
 .article-title {
-  display: block;
-  max-width: 780px;
-  margin: 0 0 18px;
-  color: var(--app-text);
   font-family: var(--font-display);
-  font-size: clamp(38px, 4.4vw, 58px);
-  font-weight: 650;
-  letter-spacing: -0.045em;
-  line-height: 1.08;
-  text-wrap: balance;
+  font-size: clamp(35px, 3.7vw, 52px);
+  font-weight: 710;
+  line-height: 1.3;
+  letter-spacing: -0.04em;
+  margin: 0 0 18px;
+  overflow-wrap: anywhere;
 }
 .article-meta {
-  gap: 8px 18px;
-  color: var(--app-text-soft);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.045em;
-  line-height: 1.5;
-}
-.article-meta span,
-.article-meta time {
-  min-height: 20px;
+  color: var(--app-text-muted);
+  font-size: 14px;
 }
 .article-meta > * + *::before {
   content: "·";
-  margin-right: 18px;
-  color: var(--app-border-strong);
-}
-.article-meta-item {
-  color: var(--accent);
+  margin-right: 12px;
 }
 .article-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 15px;
-}
-.article-tags span {
-  min-height: 26px;
-  padding: 0 9px;
-  display: inline-flex;
-  align-items: center;
-  border: 1px solid var(--app-border);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--app-surface) 72%, transparent);
+  gap: 6px 16px;
+  margin-top: 14px;
+  font-size: 13px;
   color: var(--app-text-muted);
-  font-size: 10px;
-  font-weight: 560;
+  overflow-wrap: anywhere;
 }
-
-.article-content {
-  padding: 0;
+.article-tags span::before {
+  content: "#";
+  margin-right: 3px;
 }
-.markdown-body {
-  max-width: 840px;
-  color: var(--app-text);
-  font-size: 16.5px;
-  line-height: 1.92;
-  counter-reset: article-section;
-}
-/* The API title is the stable page masthead; avoid a duplicated markdown H1. */
-.markdown-body :deep(> h1:first-child) {
+.markdown-body.same-title :deep(> h1:first-child) {
   display: none;
 }
-.markdown-body :deep(> p),
-.markdown-body :deep(> ul),
-.markdown-body :deep(> ol),
-.markdown-body :deep(> blockquote),
-.markdown-body :deep(> h2),
-.markdown-body :deep(> h3),
-.markdown-body :deep(> h4),
-.markdown-body :deep(> h5),
-.markdown-body :deep(> h6),
-.markdown-body :deep(> hr) {
-  max-width: 740px;
-}
-.markdown-body :deep(> p:first-child),
-.markdown-body :deep(> h1:first-child + p) {
-  color: color-mix(in srgb, var(--app-text) 84%, var(--app-text-muted));
-  font-size: 18px;
-  line-height: 1.9;
+.markdown-body :deep(iframe) {
+  max-width: 100%;
+  background: var(--app-surface-sunken);
+  border-radius: 14px;
 }
 .markdown-body :deep(h2) {
-  counter-increment: article-section;
-  margin-top: 2.8em;
-  margin-bottom: 0.85em;
-  font-size: clamp(25px, 2.5vw, 31px);
-  font-weight: 650;
-  letter-spacing: -0.028em;
-}
-.markdown-body :deep(h2)::before {
-  content: counter(article-section, decimal-leading-zero) " /";
-  display: block;
-  margin-bottom: 7px;
-  color: var(--accent);
-  font-family: var(--font-mono);
-  font-size: 9px;
-  font-weight: 720;
-  letter-spacing: 0.12em;
-  line-height: 1.3;
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1.25;
 }
 .markdown-body :deep(h3) {
-  margin-top: 2.2em;
-  font-size: 21px;
-  font-weight: 640;
-  letter-spacing: -0.018em;
-}
-.markdown-body :deep(p) {
-  color: color-mix(in srgb, var(--app-text) 86%, var(--app-text-muted));
-}
-.markdown-body :deep(strong) {
-  color: var(--app-text);
-  font-weight: 680;
-}
-.markdown-body :deep(a) {
-  color: var(--accent-hover);
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--accent) 26%, transparent);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.2em;
-  transition:
-    color 180ms ease,
-    text-decoration-color 180ms ease;
-}
-.markdown-body :deep(a:hover) {
-  color: var(--accent);
-  text-decoration-color: currentColor;
-}
-.markdown-body :deep(blockquote) {
-  position: relative;
-  margin-block: 1.7em;
-  padding: 18px 20px 18px 24px;
-  border: 0;
-  border-left: 2px solid color-mix(in srgb, var(--accent) 52%, var(--app-border-strong));
-  border-radius: 0 14px 14px 0;
-  background: color-mix(in srgb, var(--accent-weak) 42%, transparent);
-  color: var(--app-text-muted);
-}
-.markdown-body :deep(blockquote p:first-child) {
-  margin-top: 0;
-}
-.markdown-body :deep(blockquote p:last-child) {
-  margin-bottom: 0;
-}
-.markdown-body :deep(p:has(> img:only-child)) {
-  max-width: 840px;
-  margin: 2.1em 0;
-  padding: 7px;
-  border: 1px solid color-mix(in srgb, var(--app-border-strong) 72%, transparent);
-  border-radius: 23px;
-  background: color-mix(in srgb, var(--app-surface) 88%, transparent);
-  box-shadow:
-    0 16px 40px rgba(31, 43, 63, 0.055),
-    inset 0 1px 0 color-mix(in srgb, #fff 62%, transparent);
-}
-.markdown-body :deep(p:has(> img:only-child) > img) {
-  width: 100%;
-  margin: 0;
-  border-radius: 17px;
-}
-.markdown-body :deep(.code-block),
-.markdown-body :deep(> pre),
-.markdown-body :deep(> table) {
-  max-width: 840px;
+  font-size: 1.24em;
 }
 .markdown-body :deep(.code-block) {
-  margin: 1.8em 0;
-  border-radius: 18px;
-  box-shadow:
-    0 14px 34px rgba(21, 31, 49, 0.11),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.055);
-}
-.markdown-body :deep(.code-block__header) {
-  padding: 11px 14px;
+  margin-block: 1.8em;
+  border-radius: 15px;
+  box-shadow: var(--app-shadow-sm);
 }
 .markdown-body :deep(.code-block__lang) {
-  font-size: 10px;
-  letter-spacing: 0.11em;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: 600 12px var(--font-mono);
+  color: #bfcef0;
+}
+.markdown-body :deep(.code-block__lang)::before {
+  content: ">_";
+  color: #91b5ff;
 }
 .markdown-body :deep(.code-block__copy) {
-  border-radius: 8px;
+  min-height: 32px;
 }
-.markdown-body :deep(hr) {
-  margin: 2.8em 0;
-  background: color-mix(in srgb, var(--app-border-strong) 68%, transparent);
+.markdown-body :deep(.code-block pre code) {
+  font: 14px/1.75 var(--font-mono);
 }
-
+.markdown-body :deep(blockquote > :first-child) {
+  margin-top: 0;
+}
+.markdown-body :deep(blockquote > :last-child) {
+  margin-bottom: 0;
+}
 .next-previous-article,
 .comments-content {
-  padding-top: 28px;
-  border-top-color: color-mix(in srgb, var(--app-border-strong) 68%, transparent);
+  margin-top: 40px;
+  border-top: 1px solid var(--app-border-strong);
+  padding-top: 24px;
 }
 .next-previous-article > span,
 .comments-content > span {
+  display: block;
+  font-size: 21px;
+  font-weight: 650;
   margin-bottom: 18px;
-  color: var(--app-text-soft);
-  font-family: var(--font-mono);
-  font-size: 9px;
-  font-weight: 720;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
 }
-
-/* Signature scroll controls: same four-point language used on Home. */
-.top-icon,
-.message-icon {
-  background-image: none;
+.mobile-catalog,
+.mobile-progress {
+  display: none;
 }
 .fab-container {
-  right: 20px;
-  gap: 8px;
+  position: fixed;
+  right: 14px;
+  bottom: 10vh;
+  z-index: 8;
 }
 .fab-actions {
-  gap: 8px;
+  display: grid;
+  gap: 7px;
 }
 .fab-item {
-  position: relative;
-  width: 42px;
-  height: 42px;
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--app-border-strong) 76%, transparent);
-  border-radius: 50%;
-  background-color: color-mix(in srgb, var(--app-surface) 88%, transparent);
-  box-shadow:
-    0 9px 24px rgba(31, 43, 63, 0.07),
-    inset 0 1px 0 color-mix(in srgb, #fff 70%, transparent);
-  color: var(--app-text-muted);
+  width: 40px;
+  height: 40px;
   cursor: pointer;
-  backdrop-filter: blur(10px);
-  transition:
-    transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 180ms ease,
-    color 180ms ease,
-    background-color 180ms ease;
-}
-.fab-scroll {
   display: grid;
   place-items: center;
-}
-.fab-emoji {
-  position: absolute;
-  left: 9px;
-  top: 7px;
-  color: var(--accent);
-  font-size: 9px;
-  line-height: 1;
-  opacity: 0.8;
-  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-.fab-direction {
-  color: var(--app-text);
-  font-family: var(--font-display);
-  font-size: 17px;
-  font-weight: 520;
-  line-height: 1;
-  transition:
-    transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
-    color 180ms ease;
-}
-.fab-catalog__icon {
-  font-family: var(--font-sans);
+  color: var(--site-ink);
   font-size: 18px;
-  transform: translateY(-1px);
+  border: 1px solid var(--app-border);
+  border-radius: 13px;
+  background: var(--app-surface-glass);
+  box-shadow: var(--app-shadow-sm);
 }
-.fab-external {
-  display: grid;
-  place-items: center;
-}
-.fab-external__letter {
-  color: var(--app-text-muted);
-  font-family: var(--font-mono);
+.fab-brand {
   font-size: 15px;
-  font-weight: 760;
-  line-height: 1;
-  letter-spacing: -0.03em;
-  transition:
-    color 180ms ease,
-    transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  font-weight: 700;
 }
-.fab-item:hover {
-  border-color: var(--accent-line);
-  background-color: color-mix(in srgb, var(--app-surface) 93%, var(--accent) 2%);
-  color: var(--accent);
-  transform: translateY(-2px);
-}
-.fab-scroll:hover .fab-emoji {
-  transform: rotate(18deg) scale(1.12);
-}
-#to-top:hover .fab-direction {
-  transform: translateY(-2px);
-  color: var(--accent);
-}
-#to-bottom:hover .fab-direction {
-  transform: translateY(2px);
-  color: var(--accent);
-}
-.fab-catalog:hover .fab-catalog__icon {
-  color: var(--accent);
-  transform: translateY(-1px) scale(1.05);
-}
-.fab-external:hover .fab-external__letter {
-  color: var(--accent);
-  transform: scale(1.06);
-}
-
-@media (max-width: 900px) {
-  .article-layout {
-    gap: 28px;
-  }
-  .sidebar {
-    width: 190px;
-    flex-basis: 190px;
-    padding-right: 16px;
-  }
+.fab-item:hover,
+.fab-catalog[aria-expanded="true"] {
+  background: var(--accent-weak);
+  color: var(--site-blue);
 }
 @media (max-width: 700px), (max-width: 840px) and (pointer: coarse) {
   .article-layout {
-    padding-top: 82px !important;
-  }
-  .article-header {
-    padding-bottom: 22px;
-  }
-  .article-kicker {
-    margin-bottom: 13px;
-    font-size: 8.5px;
-  }
-  .article-title {
-    margin-bottom: 14px;
-    font-size: clamp(30px, 9.4vw, 42px);
-    line-height: 1.12;
-  }
-  .article-meta {
-    gap: 6px 12px !important;
-    font-size: 9.5px !important;
-  }
-  .article-meta > * + *::before {
-    margin-right: 12px;
-  }
-  .article-tags {
-    margin-top: 12px;
-  }
-  .article-tags span {
-    min-height: 24px;
-    font-size: 9.5px;
-  }
-  .markdown-body {
-    font-size: 15.5px !important;
-    line-height: 1.86 !important;
-  }
-  .markdown-body :deep(> p:first-child),
-  .markdown-body :deep(> h1:first-child + p) {
-    font-size: 16.5px;
-    line-height: 1.82;
-  }
-  .markdown-body :deep(h2) {
-    margin-top: 2.3em;
-    font-size: 24px;
-  }
-  .markdown-body :deep(h3) {
-    font-size: 19px;
-  }
-  .markdown-body :deep(p:has(> img:only-child)) {
-    margin: 1.5em 0;
-    padding: 5px;
-    border-radius: 17px;
-  }
-  .markdown-body :deep(p:has(> img:only-child) > img) {
-    border-radius: 13px;
-  }
-  .fab-container {
-    right: 12px !important;
-    bottom: 14px !important;
-  }
-  .fab-actions {
-    flex-direction: column !important;
-  }
-  .fab-item {
-    width: 42px !important;
-    height: 42px !important;
-  }
-  .fab-brand {
-    display: none !important;
-  }
-}
-
-/* ============================================================
-   v5.0 · Shared editorial header language
-   ============================================================ */
-.article-layout {
-  width: min(1180px, calc(100% - 2 * var(--app-page-gutter)));
-  max-width: 1180px;
-  padding-top: 110px;
-}
-.article-topline {
-  min-height: 36px;
-  margin-bottom: 13px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 28px;
-}
-.article-topline .article-kicker {
-  min-width: 0;
-  margin-bottom: 0;
-}
-.article-handnote {
-  flex: 0 0 auto;
-  font-size: clamp(22px, 1.8vw, 27px);
-}
-.article-handnote::after {
-  width: 34px;
-}
-.article-header {
-  padding-top: 0;
-}
-
-@media (max-width: 700px), (max-width: 840px) and (pointer: coarse) {
-  .article-layout {
-    padding-top: 82px !important;
-  }
-  .article-topline {
-    min-height: 30px;
-    margin-bottom: 10px;
+    padding: 83px 0 30px;
     display: block;
   }
-}
-
-/* v5.1 · Reading hover stays subordinate to the text. */
-@media (hover: hover) and (pointer: fine) {
-  .markdown-body :deep(.markdown-image-link:hover img) {
-    transform: scale(1.003);
-    filter: saturate(1.01);
+  .article-shell {
+    margin: auto;
   }
-  .fab-item:hover {
-    transform: translateY(-1px);
+  .sidebar,
+  .fab-catalog,
+  .fab-brand {
+    display: none;
   }
-}
-
-/* A collapsed catalog turns the page into a centered reading column. */
-.article-layout.is-catalog-hidden .article-header,
-.article-layout.is-catalog-hidden .article-content,
-.article-layout.is-catalog-hidden .next-previous-article,
-.article-layout.is-catalog-hidden .comments-content {
-  width: 100%;
-  margin-inline: auto;
-}
-
-.article-layout.is-catalog-hidden .markdown-body :deep(> p),
-.article-layout.is-catalog-hidden .markdown-body :deep(> ul),
-.article-layout.is-catalog-hidden .markdown-body :deep(> ol),
-.article-layout.is-catalog-hidden .markdown-body :deep(> blockquote),
-.article-layout.is-catalog-hidden .markdown-body :deep(> h1),
-.article-layout.is-catalog-hidden .markdown-body :deep(> h2),
-.article-layout.is-catalog-hidden .markdown-body :deep(> h3),
-.article-layout.is-catalog-hidden .markdown-body :deep(> h4),
-.article-layout.is-catalog-hidden .markdown-body :deep(> h5),
-.article-layout.is-catalog-hidden .markdown-body :deep(> h6),
-.article-layout.is-catalog-hidden .markdown-body :deep(> hr),
-.article-layout.is-catalog-hidden .markdown-body :deep(> pre),
-.article-layout.is-catalog-hidden .markdown-body :deep(> table),
-.article-layout.is-catalog-hidden .markdown-body :deep(> .code-block) {
-  width: 100%;
-  margin-inline: auto;
+  .article-title {
+    font-size: clamp(28px, 8vw, 36px);
+    margin-bottom: 12px;
+  }
+  .article-header {
+    margin-bottom: 20px;
+    padding-bottom: 18px;
+  }
+  .article-meta,
+  .article-tags {
+    font-size: 12px;
+    gap: 6px 10px;
+  }
+  .article-meta > * + *::before {
+    margin-right: 10px;
+  }
+  .markdown-body {
+    font-size: 16px;
+    line-height: 1.86;
+  }
+  .markdown-body :deep(.code-block pre) {
+    padding: 14px;
+  }
+  .markdown-body :deep(.code-block pre code) {
+    font-size: 13px;
+  }
+  .fab-container {
+    inset: auto 0 0;
+    background: var(--app-surface);
+    border-top: 1px solid var(--app-border);
+    padding: 2px var(--app-page-gutter) calc(2px + env(safe-area-inset-bottom));
+  }
+  .fab-actions {
+    display: flex;
+    align-items: center;
+  }
+  .mobile-catalog,
+  .fab-item {
+    border: none;
+    background: none;
+    box-shadow: none;
+    color: var(--site-ink);
+    height: 44px;
+    width: 44px;
+  }
+  .mobile-catalog {
+    display: flex;
+    width: auto;
+    gap: 6px;
+    align-items: center;
+    padding: 0;
+    font-size: 15px;
+  }
+  .mobile-catalog span {
+    font-size: 20px;
+    color: var(--site-blue);
+  }
+  .mobile-progress {
+    display: block;
+    color: var(--app-text-muted);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    margin-left: auto;
+  }
+  .reader-footer {
+    margin-bottom: calc(52px + env(safe-area-inset-bottom));
+  }
 }
 </style>

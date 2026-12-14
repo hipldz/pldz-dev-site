@@ -3,16 +3,18 @@
     <dialog
       ref="dialog"
       class="account-dialog"
-      :class="{ 'account-dialog--wide': wide }"
+      :class="{ 'account-dialog--wide': wide, 'auth-dialog': !!$slots.brand }"
       :aria-labelledby="titleId"
       :aria-describedby="description ? descriptionId : undefined"
       @cancel.prevent="requestClose"
       @click="onBackdrop"
     >
       <header class="dialog-heading">
-        <div class="dialog-symbol">
-          <span class="material-symbols-rounded" aria-hidden="true">{{ icon }}</span>
-        </div>
+        <slot name="brand"
+          ><div class="dialog-symbol">
+            <span class="material-symbols-rounded" aria-hidden="true">{{ icon }}</span>
+          </div></slot
+        >
         <button type="button" class="dialog-close" aria-label="关闭弹窗" :disabled="busy" @click="requestClose">
           <span class="material-symbols-rounded" aria-hidden="true">close</span>
         </button>
@@ -305,6 +307,47 @@ onDeactivated(closeDialog);
 @media (prefers-reduced-motion: reduce) {
   .account-dialog[open] {
     animation: none;
+  }
+}
+
+.auth-dialog {
+  width: min(440px, 100% - 28px);
+  border-radius: 24px;
+  box-shadow: 0 30px 90px #0c1f4138;
+}
+.auth-dialog::backdrop {
+  background: #11224052;
+  backdrop-filter: blur(9px);
+}
+.auth-dialog .dialog-heading {
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 32px 24px 0;
+  border: 0;
+  gap: 15px;
+  background: linear-gradient(180deg, var(--accent-weak), transparent);
+}
+.auth-dialog h2 {
+  font-size: 26px;
+  color: var(--site-ink);
+}
+.auth-dialog .dialog-description {
+  font-size: 14px;
+}
+.auth-dialog .dialog-content {
+  padding: 24px clamp(20px, 5vw, 38px);
+}
+@media (max-height: 620px) {
+  .auth-dialog .dialog-heading {
+    padding-top: 14px;
+    gap: 6px;
+  }
+  .auth-dialog h2 {
+    font-size: 20px;
+  }
+  .auth-dialog .dialog-content {
+    padding-block: 14px;
   }
 }
 </style>

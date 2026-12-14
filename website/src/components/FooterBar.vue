@@ -2,16 +2,18 @@
   <footer class="footer">
     <div class="footer-inner">
       <div class="footer-copy">
-        <span>{{ privacyData.copyright }}</span>
-        <span class="footer-divider"></span>
+        <template v-if="privacyData.copyright && privacyData.copyright !== 'Copyright信息未设置'">
+          <span>{{ privacyData.copyright }}</span>
+          <span class="footer-divider"></span>
+        </template>
         <span>Hi 爬楼的猪</span>
       </div>
 
       <div class="footer-links">
         <a href="https://beian.miit.gov.cn/?spm=5176.28426678.J_9220772140.59.30965181t5PJph#/Integrated/index" rel="noreferrer" target="_blank">
-          {{ privacyData.ps }}
+          {{ privacyData.ps === "PS信息未设置" ? "公安备案查询" : privacyData.ps }}
         </a>
-        <a href="https://beian.miit.gov.cn/" target="_blank">{{ privacyData.icp }}</a>
+        <a href="https://beian.miit.gov.cn/" target="_blank">{{ privacyData.icp === "ICP信息未设置" ? "ICP备案查询" : privacyData.icp }}</a>
       </div>
     </div>
   </footer>
@@ -115,7 +117,7 @@ onMounted(async () => {
   }
   .footer-links {
     align-items: flex-start;
-    flex-direction: column;
+    flex-wrap: wrap;
   }
 }
 </style>

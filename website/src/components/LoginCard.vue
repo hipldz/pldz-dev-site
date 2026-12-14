@@ -3,18 +3,11 @@
     :open="true"
     :busy="showLoginCss"
     :title="username ? '我的账号' : showRegister ? '创建账号' : requiresTwoFactor ? '验证你的身份' : '欢迎回来'"
-    :description="
-      username
-        ? '管理你的账号与登录保护'
-        : showRegister
-          ? '加入这里，记录想法，参与交流。'
-          : requiresTwoFactor
-            ? '输入验证器应用中的动态验证码，完成登录。'
-            : '登录后参与评论与交流。'
-    "
+    :description="username ? '头像与登录设置' : requiresTwoFactor && !showRegister ? '输入验证器里的 6 位动态码' : ''"
     :icon="username ? 'person' : requiresTwoFactor ? 'verified_user' : 'login'"
     @close="onCloseLoginForm"
   >
+    <template v-if="!username" #brand><img class="auth-logo" src="../assets/svgs/logo-32.svg" alt="" /></template>
     <template v-if="username">
       <div class="profile-panel">
         <button class="profile-avatar" type="button" aria-label="上传头像" @click="onUploadAvatar">
@@ -59,7 +52,7 @@
           class="dialog-input"
           :type="showRegister ? 'email' : 'text'"
           autocomplete="username"
-          placeholder="输入你的账号"
+          :placeholder="showRegister ? '常用邮箱' : '邮箱或用户名'"
           required
           autofocus
           :readonly="showLoginCss"
@@ -75,7 +68,7 @@
           :readonly="showLoginCss"
       /></label>
       <label v-if="showRegister" class="dialog-field"
-        >昵称<input v-model="nick" class="dialog-input" autocomplete="nickname" placeholder="希望大家如何称呼你" required :readonly="showLoginCss"
+        >昵称<input v-model="nick" class="dialog-input" autocomplete="nickname" placeholder="怎么称呼你？" required :readonly="showLoginCss"
       /></label>
       <label v-if="requiresTwoFactor && !showRegister" class="dialog-field"
         >动态验证码<input
@@ -275,6 +268,48 @@ async function onUploadAvatar(event) {
 </script>
 
 <style scoped>
+.auth-logo {
+  width: 54px;
+  height: 54px;
+  padding: 9px;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: 17px;
+  box-shadow: 0 5px 14px #2452ae14;
+  transform: rotate(-6deg);
+}
+.dialog-form .dialog-field {
+  font-size: 14px;
+  gap: 7px;
+  min-width: 0;
+}
+.dialog-form .dialog-input {
+  border-radius: 11px;
+  height: 48px;
+  background: var(--app-surface);
+  border-color: var(--app-border-strong);
+}
+.dialog-form .dialog-input:focus {
+  outline: none;
+  border-color: var(--site-blue);
+  box-shadow: 0 0 0 3px var(--accent-weak);
+}
+.dialog-form .dialog-primary {
+  color: var(--app-on-accent);
+  background: var(--site-blue);
+  border-radius: 11px;
+  font-size: 16px;
+  margin-top: 5px;
+}
+.dialog-form .auth-switch {
+  font-size: 14px;
+}
+@media (max-height: 620px) {
+  .auth-logo {
+    display: none;
+  }
+}
+
 .profile-panel {
   display: flex;
   align-items: center;
@@ -441,8 +476,8 @@ async function onUploadAvatar(event) {
   cursor: pointer;
 }
 .agreement {
-  font-size: 11px;
-  padding-top: 16px;
+  font-size: 12px;
+  padding-top: 14px;
   border-top: 1px solid var(--app-border);
 }
 .agreement a {

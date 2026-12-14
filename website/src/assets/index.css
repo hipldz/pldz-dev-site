@@ -711,3 +711,13 @@ body {
     touch-action: manipulation;
   }
 }
+
+/* Shared type, color and spacing for the public pages. */
+:root,
+html[data-theme] {
+  --site-ink: color-mix(in srgb, var(--app-text) 84%, var(--accent));
+  --site-blue: color-mix(in srgb, var(--accent) 74%, #3679fc);
+}
+.publication {
+  color: var(--site-ink);
+}

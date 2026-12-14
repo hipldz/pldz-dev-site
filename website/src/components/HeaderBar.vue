@@ -9,7 +9,6 @@
           <span class="app-logo"></span>
           <span class="brand-copy">
             <span class="brand-name">Hi 爬楼的猪</span>
-            <span class="brand-subtitle">项目 · 教程 · Demo</span>
           </span>
         </a>
       </div>
@@ -52,14 +51,14 @@
   </header>
 
   <LoginCard v-if="showLoginForm" @close-login-form="onCloseLoginForm" />
-  <SearchOverlay v-model="searchOpen" />
+  <SearchOverlay :shortcut-label="shortcutLabel" v-model="searchOpen" />
 </template>
 
 <script setup>
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
 import { useStore } from "vuex";
 import { useRoute } from "vue-router";
-import Toast from "../utils/toast.js";
+
 import { getStoredTheme, setStoredTheme } from "../utils/theme";
 import LoginCard from "./LoginCard.vue";
 import SearchOverlay from "./SearchOverlay.vue";
@@ -100,9 +99,9 @@ const shortcutLabel = ref("Ctrl K");
 
 const navItems = [
   { label: "首页", href: "/", anchor: "" },
-  { label: "文章/教程", href: "/articles", anchor: "/articles" },
+  { label: "文章", href: "/articles", anchor: "/articles" },
   { label: "白板", href: "/whiteboard", anchor: "/whiteboard" },
-  { label: "Demos", href: "/livedemo", anchor: "/livedemo" },
+  { label: "Demo", href: "/livedemo", anchor: "/livedemo" },
 ];
 
 let lastScrollY = 0;
@@ -207,9 +206,6 @@ function toggleMobileMenu() {
 
 function onToggleLoginForm() {
   showLoginForm.value = true;
-  if (username.value) return;
-
-  Toast.info("登录后可以注册aigc账号, 评论文章, 缓存白板内容");
 }
 
 function onCloseLoginForm() {
@@ -940,8 +936,8 @@ onBeforeUnmount(deactivateHeader);
   position: absolute;
   left: 50%;
   bottom: 1px;
-  width: 14px;
-  height: 1px;
+  width: 22px;
+  height: 2px;
   border-radius: 99px;
   background: var(--accent);
   opacity: 0;
@@ -956,11 +952,7 @@ onBeforeUnmount(deactivateHeader);
   color: var(--app-text);
 }
 .nav-item.active a::before {
-  width: 7px;
-  height: 7px;
-  flex-basis: 7px;
-  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
-  border-radius: 0;
+  display: none;
 }
 .nav-item.active a::after {
   opacity: 0.7;
@@ -1015,12 +1007,14 @@ onBeforeUnmount(deactivateHeader);
   gap: 10px;
 }
 .brand-name {
+  font-size: 17px;
   line-height: 1.18;
 }
 .brand-subtitle {
   line-height: 1.25;
 }
 .nav-item a {
+  font-size: 14px;
   min-height: 38px;
   line-height: 1;
 }
@@ -1056,6 +1050,24 @@ onBeforeUnmount(deactivateHeader);
   }
 }
 
+@media (min-width: 701px) and (max-width: 1080px) {
+  .header-inner {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 10px;
+  }
+  .nav-item a {
+    padding-inline: 9px;
+  }
+}
+@media (min-width: 701px) and (max-width: 875px) {
+  .search-trigger__text,
+  .search-trigger__kbd {
+    display: none;
+  }
+  .search-trigger {
+    padding-inline: 8px;
+  }
+}
 @media (max-width: 1080px) {
   .header-nav {
     position: static;
@@ -1313,8 +1325,11 @@ onBeforeUnmount(deactivateHeader);
   }
 }
 @media (max-width: 350px) {
-  .brand-copy {
-    display: none !important;
+  .brand-name {
+    font-size: 12px !important;
+  }
+  .brand-link {
+    gap: 3px !important;
   }
 }
 </style>

@@ -1,27 +1,23 @@
 .content-container {
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  padding: 0 0 32px;
+  gap: 14px;
+  padding: 0 0 12px;
+  min-width: 0;
 }
 
 .content-header {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 24px;
-  border: 1px solid var(--accent-line);
-  border-radius: var(--app-radius-lg);
-  background: var(--brand-tint);
-  box-shadow: none;
+  gap: 4px;
 }
-
 .content-header h1 {
-  font-size: 26px;
-  font-weight: 600;
+  font-size: clamp(22px, 1.9vw, 26px);
+  font-weight: 690;
+  letter-spacing: -0.04em;
   line-height: 1.4;
   margin: 0;
-  color: var(--app-text);
+  color: var(--site-ink);
 }
 
 .content-header p {
@@ -34,12 +30,13 @@
 .content-body {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 14px;
+  min-width: 0;
 }
 
 .error-banner {
   padding: 12px 14px;
-  border-radius: var(--app-radius-md);
+  border-radius: 9px;
   border: 1px solid rgba(180, 71, 47, 0.16);
   background: rgba(180, 71, 47, 0.08);
   color: var(--app-red);
@@ -51,7 +48,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  padding: 16px 0;
+  padding: 4px 0 12px;
   border: none;
   border-bottom: 1px solid var(--app-border);
   border-radius: 0;
@@ -74,7 +71,7 @@
   padding: 10px 12px;
   font-size: 14px;
   border: 1px solid var(--app-border);
-  border-radius: var(--app-radius-md);
+  border-radius: 9px;
   background: var(--app-surface);
   color: var(--app-text);
   transition:
@@ -102,11 +99,12 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 9px 15px;
+  padding: 8px 14px;
+  min-height: 38px;
   font-size: 14px;
   font-weight: 600;
   border: 1px solid transparent;
-  border-radius: var(--app-radius-md);
+  border-radius: 9px;
   cursor: pointer;
   transition:
     background 0.2s ease,
@@ -129,7 +127,7 @@
 
 .btn-primary {
   background: var(--app-blue);
-  color: var(--app-surface);
+  color: var(--app-on-accent);
   box-shadow: var(--app-shadow-sm);
 }
 
@@ -139,7 +137,7 @@
 
 .btn-info {
   background: var(--accent);
-  color: var(--app-surface);
+  color: var(--app-on-accent);
   box-shadow: var(--app-shadow-sm);
 }
 
@@ -149,7 +147,7 @@
 
 .btn-danger {
   background: var(--app-red);
-  color: var(--app-surface);
+  color: var(--app-on-accent);
   box-shadow: var(--app-shadow-sm);
 }
 
@@ -176,16 +174,18 @@
   height: 14px;
   border-radius: 50%;
   border: 2px solid color-mix(in srgb, var(--app-text-soft) 24%, transparent);
-  border-top-color: var(--app-surface);
+  border-top-color: var(--app-on-accent);
   animation: spin 0.8s linear infinite;
 }
 
 .list-block {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  border: none;
-  border-radius: 0;
+  gap: 0;
+  border: 1px solid var(--app-border);
+  border-radius: 14px;
+  background: var(--app-surface);
+  padding-inline: 14px;
   overflow: visible;
 }
 
@@ -193,8 +193,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px 24px;
-  padding: 18px 0;
+  gap: 10px 16px;
+  padding: 11px 0;
   border: none;
   border-bottom: 1px solid var(--app-border);
   border-radius: 0;
@@ -202,6 +202,9 @@
   box-shadow: none;
 }
 
+.list-row:last-child {
+  border-bottom: 0;
+}
 .list-row > strong {
   font-size: 14px;
   color: var(--app-text);
@@ -260,7 +263,7 @@
   min-width: 160px;
   padding: 10px 12px;
   border: 1px solid var(--app-border);
-  border-radius: var(--app-radius-md);
+  border-radius: 9px;
   font-size: 14px;
   background: var(--app-surface);
   color: var(--app-text);
@@ -332,9 +335,9 @@ textarea.field-input {
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
-  padding: 18px 0 6px;
+  padding: 14px;
   border: 1px dashed var(--app-border-strong);
-  border-radius: var(--app-radius-md);
+  border-radius: 9px;
   background: var(--app-surface);
   color: var(--app-text-muted);
 }
@@ -370,9 +373,12 @@ textarea.field-input {
 
 @media (max-width: 768px) {
   .content-container {
-    padding: 24px;
+    padding: 0 0 16px;
   }
 
+  .list-block {
+    padding-inline: 12px;
+  }
   .content-item {
     flex-direction: column;
     align-items: stretch;
